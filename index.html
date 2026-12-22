@@ -827,9 +827,18 @@ label.chk{flex:initial;width:auto;height:auto;border-radius:0;margin-top:0;backg
 .drmic{width:min(56vw,34vh,260px);height:min(56vw,34vh,260px);border-radius:50%;background:#2f6bff;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 0 0 14px rgba(47,107,255,.18)}
 .drmic svg{width:42%;height:42%}.drmic.rec{background:#c9372c;box-shadow:0 0 0 14px rgba(201,55,44,.25),0 0 0 30px rgba(201,55,44,.12)}.drmic.soft{background:#1f7a4d;box-shadow:0 0 0 14px rgba(31,122,77,.28)}
 .drst{font-size:26px;line-height:1.35;font-weight:700;max-width:100%;overflow-wrap:anywhere}.drlive{font-size:20px;line-height:1.5;color:#c4d5f5;max-height:22vh;overflow:auto;max-width:100%;overflow-wrap:anywhere;min-height:1.5em}
+.drb{text-align:center}.bigmic span{line-height:0}
+@media (max-width:460px){.dictbar{gap:8px!important}.fixw{padding:9px 8px;font-size:12px}.dictbar .lgsel button{padding:7px 8px;font-size:13px}}
 .drfoot{display:flex;gap:10px;flex:none}.drb{flex:1;min-height:56px;border-radius:18px;background:rgba(255,255,255,.12);color:#e8efff;font-weight:700;font-size:16px;padding:8px 10px}
 .drbar{display:flex;align-items:center;gap:14px;width:100%;margin-top:16px;padding:16px;border-radius:18px;background:#14315f;color:#fff;text-align:start}.drbar .vnb{width:52px;height:52px;border-radius:50%;background:#2f6bff;display:flex;align-items:center;justify-content:center;flex:none}.drbar .vnb svg{width:26px;height:26px}.drbar b{display:block;font-size:17px}.drbar small{display:block;font-size:13px;color:#c4d5f5;line-height:1.35}
 .drbar+.vnbar{margin-top:10px}
+.keycard button.kcno{background:none;color:#4a3600;font-weight:600;font-size:14px;padding:8px 10px;margin-top:4px;min-height:40px}
+.gok{color:var(--good);font-weight:700;margin-inline-start:6px}.gemmsg:empty{display:none}.gemmsg{font-weight:600;color:var(--ink)}.gemnote{margin-bottom:0}
+#sheet .line select{max-width:62%;min-width:0;text-overflow:ellipsis}
+.lgsel.lgboth{align-items:center;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700;white-space:nowrap}
+#live .lgsel.lgboth{padding:5px 10px}
+.drmic.rec{box-shadow:0 0 0 calc(10px + var(--lv,0)*46px) rgba(255,255,255,.12)}
+.drlive{overflow-y:auto}
 </style>
 </head>
 <body>
@@ -2006,7 +2015,7 @@ function settingsSheet(){
   h+='<div class="line"><span id="syncset" style="display:flex;align-items:center;gap:8px">'+syncHTML()+'</span></div>';
   if(standalone())h+='<button class="opt" data-act="syncSheet">'+ic('refresh')+'Sync between devices'+(ghOn()?' (on)':' (off)')+'</button><button class="opt" data-act="importSheet">'+ic('copy')+'Paste data from the Claude version</button>';
   else h+='<button class="opt" data-act="exportSheet">'+ic('copy')+'Copy all data for the new app</button>';
-  if(standalone())h+='<button class="opt" data-act="apiSheet">'+ic('spark')+'Claude connection'+(apiKey()?' (connected)':' (add your API key)')+'</button>';
+  if(standalone())h+='<button class="opt" data-act="apiSheet">'+ic('spark')+'Claude connection'+(apiKey()?' (connected)':' (add your API key)')+'</button><button class="opt" data-act="gemSheet">'+ic('mic')+'Google Gemini voice'+(gemKey()?' (connected)':' (add your key)')+'</button>';
   h+='<button class="opt" data-act="voiceCheck">'+ic('mic')+'Voice and connection check</button>';
   h+='<label class="opt" style="cursor:pointer">'+ic('file')+'Restore from a backup file<input class="vh" type="file" id="restorefile" accept=".json,application/json"></label>';
   if(Voice.dl||standalone())h+='<button class="opt" data-act="backup">'+ic('archive')+'Back up everything (JSON file)</button>';
@@ -2046,13 +2055,13 @@ function chunkText(text){
 }
 function setSpeaking(v){Speech.on=v;$$('[data-speak]').forEach(function(b){var mine=!b.closest('.macts')||String(Speech.idx)===b.dataset.arg,on=v&&mine;b.classList.toggle('on',on);if(b.classList.contains('ibtn'))b.innerHTML=ic(on?'stop':'speaker')})}
 function stopSpeech(){
-  stStop();
+  stStop();gemHush();
   if(Speech.t){try{Speech.t.stop().catch(function(){})}catch(e){}}
   else if(window.speechSynthesis){try{window.speechSynthesis.cancel()}catch(e){}}
   if(Speech.fbResolve){var f=Speech.fbResolve;Speech.fbResolve=null;f()}
   if(Speech.on)setSpeaking(false);
 }
-function speechAvailable(){return !!(Speech.t||window.speechSynthesis)}
+function speechAvailable(){return !!(Speech.t||window.speechSynthesis||gemTalks())}
 function fbSay(text){
   return new Promise(function(resolve){
     var syn=window.speechSynthesis;try{if(syn.speaking||syn.pending)syn.cancel()}catch(e){}audioMode('playback');
@@ -2079,18 +2088,19 @@ function say(text){
       else if(c==='busy')toast('The microphone is in use. Try again in a moment.');
     });
   }
+  if(gemTalks())return gemSay(chunks.join('\n\n'));
   if(window.speechSynthesis&&window.SpeechSynthesisUtterance)return fbSay(chunks.join('\n\n'));
   return Promise.resolve();
 }
 function stopNoteSpeech(){if(!Player.active())stopSpeech()}
 function reply(text){if(Prefs.voice&&!Player.active())say(text)}
-function toggleSpeak(text){if(Speech.on){stopSpeech();return}say(text)}
+function toggleSpeak(text){if(Speech.on){stopSpeech();return}if(gemReady())gemAC();say(text)}
 
 /* ============ voice: dictation ============ */
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 var VC={open:false,state:'idle',mode:'mic',buf:'',live:'',last:'',hint:'',timer:null,tok:0};
 try{localStorage.removeItem('desk.srblock')}catch(e){}
-var Mic={force:0,watch:0,dict:null,rec:null,on:false,target:null,sink:null,buf:'',blocked:IN_APP,warned:false,quick:0,supported:function(){return !!(this.dict||(SR&&!this.blocked))}};
+var Mic={force:0,watch:0,dict:null,rec:null,on:false,target:null,sink:null,buf:'',blocked:IN_APP,warned:false,quick:0,supported:function(){return !!(this.dict||(SR&&!this.blocked)||gemOn())}};
 var Voice={sample:null,dl:null,imgLimits:null};
 function liveShow(txt){
   var el=$('#live');
@@ -2110,6 +2120,7 @@ function syncMic(){
 }
 function micStopNow(){
   if(!Mic.on&&!Mic.sink){var l=$('#live');if(l)l.hidden=true;return}
+  if(Mic.gem){gemStop(Mic.gem);return}
   Mic.stopping=true;
   var dl=$('#dlive');if(dl&&Mic.target==='note')dl.textContent='Writing…';
   try{if(Mic.dict)Mic.dict.stop().catch(function(){});else if(Mic.rec)Mic.rec.stop()}catch(e){}
@@ -2138,6 +2149,7 @@ function micToggle(target,sink){
   if(Mic.on){micStopNow();return}
   if(!sink)return;
   if(noMic()){if(sink.blocked)sink.blocked('');else kbGo(target);return}
+  if(!Mic.dict&&!sink.wake&&gemOn()){gemStart(target,sink);return}
   Mic.target=target;Mic.sink=sink;Mic.buf='';
   if(Mic.dict){
     Mic.on=true;syncMic();
@@ -2149,7 +2161,7 @@ function micToggle(target,sink){
       if(s&&s.blocked&&(code==='not_granted'||code==='unavailable'))s.blocked();
     });
   }else if(SR&&!Mic.blocked){
-    Mic.on=true;syncMic();
+    Mic.on=true;Mic.stopping=false;syncMic();
     var keep=!!(sink&&sink.keep);
     /* iPhone (iOS 27): only the first dictation works unless the speaker is used before each one. This is silent; if it still hears nothing, srStart says so */
     if(IOS27&&Mic.used&&window.speechSynthesis){
@@ -2177,7 +2189,7 @@ function sinkFor(target){
   if(target==='task')return {final:function(t){var i=$('#tqa');if(i)i.value=(i.value+t).replace(/^\s+/,'')},done:function(){var i=$('#tqa');if(i&&i.value.trim())taskQuick(i.value)}};
   if(target.indexOf('t:')===0){var tk=target.slice(2);return {final:function(t){var el=detEl.querySelector('[data-t="'+tk+'"]');if(el){el.value=(el.value+t).replace(/^\s+/,'');el.dispatchEvent(new Event('input',{bubbles:true}))}},done:(function(id){return function(b){mixFix(id,tk,b)}})(Ed.id)}}
   if(target==='rem')return {final:function(t){var i=$('#rqa');if(i)i.value=(i.value+t).replace(/^\s+/,'')},done:function(){var i=$('#rqa');if(i&&i.value.trim())remQuick(i.value)}};
-  if(target==='vc')return {final:function(t){VC.buf=(VC.buf+t).trim();VC.live=VC.buf;vcLive()},done:function(buf){
+  if(target==='vc')return {phase:function(p){if(!VC.open)return;VC.hint={start:'Starting the microphone…',listen:'',write:'Writing what you said…'}[p];vcUpdate()},failed:function(m){if(!VC.open)return;VC.state='idle';VC.live='';VC.hint=m;vcUpdate()},final:function(t){VC.buf=(VC.buf+t).trim();VC.live=VC.buf;vcLive()},done:function(buf){
     if(!VC.open||VC.mode==='kbd')return;var tx=String(buf||VC.buf||'').trim();
     if(tx){VC.quiet=0;vcAsk(tx)}else if(IS_IOS&&VC.quiet>=1){VC.mode='kbd';VC.state='idle';VC.hint='I heard nothing. Tap here and use the keyboard’s microphone.';vcRender()}else{VC.quiet=(VC.quiet||0)+1;if(Prefs.hands&&VC.quiet<2&&!IOS27){setTimeout(vcListen,300);return}VC.state='idle';VC.hint=VC.quiet>1?'I’m here. Tap the orb when you want to talk.':'I didn’t catch that. Tap the orb and try again.';vcUpdate()}
   },blocked:function(why){
@@ -2189,10 +2201,10 @@ function sinkFor(target){
 }
 
 /* ----- Voice chat: talk, it answers aloud ----- */
-function vcSupportsMic(){return !!(Mic.dict||(SR&&!Mic.blocked))}
+function vcSupportsMic(){return !!(Mic.dict||(SR&&!Mic.blocked)||gemOn())}
 function vcOpen(){
   if(!Voice.sample){needClaude('Voice chat needs Claude. Open Halim’s Assistant inside Claude to use it.');return}
-  unlockSpeech();stopSpeech();closeSheet();closeDrawer();
+  if(gemReady())gemAC();unlockSpeech();stopSpeech();closeSheet();closeDrawer();
   VC.open=true;VC.quiet=0;VC.state='idle';VC.buf='';VC.live='';VC.last='';VC.hint='';VC.tok++;VC.mode=vcSupportsMic()&&!noMic()?'mic':'kbd';
   vcRender();
   if(VC.mode==='mic')vcListen();else{var q=$('#vcq');if(q)q.focus()}
@@ -2262,7 +2274,7 @@ function vcSendKbd(){
 }
 function vcEnd(){
   VC.open=false;VC.tok++;clearTimeout(VC.timer);
-  if(Mic.on)micToggle('vc',null);
+  if(Mic.gem)gemCancel();else if(Mic.on)micToggle('vc',null);
   stopSpeech();askStop();
   var el=$('#vc');el.hidden=true;el.innerHTML='';
 }
@@ -2388,7 +2400,7 @@ function homeKeep(){var i=$('#tqa'),v=i?i.value:'',f=i&&document.activeElement==
 function homeDefault(){
   var f=Prefs.hfilter,all=notesAll().filter(function(n){return !n.trashed&&!n.archived});
   var ns=all.filter(function(n){return f==='all'||(f==='notes'&&n.space==='notes')||(f==='ideas'&&n.space==='ideas')||(f==='pinned'&&n.pinned)}).sort(function(a,b){return (b.pinned?1:0)-(a.pinned?1:0)||b.updated-a.updated}).slice(0,8);
-  var h=outsideNote()+(TOUCH?'<button class="drbar" data-act="drOpen"><span class="vnb">'+ic('wave')+'</span><span class="tx"><b>Driving mode · وضع السواقة</b><small>One touch, then talk. It saves by itself and tells you.</small></span></button>':'')+'<button class="vnbar" data-act="vnOpen"><span class="vnb">'+ic('mic')+'</span><span class="tx"><b>Record a voice note</b><small>Speak, and it is written as text and saved.</small></span></button><section class="hero2" aria-label="AI Assistant"><div class="hbox aicard"><div class="aih">'+ic('mic')+'<span>Voice chat</span></div><button class="aiorbbtn" data-act="vcOpen" aria-label="Talk to the assistant. Starts a voice chat">'+aiOrbHTML()+'</button><p>Tap the sphere and talk. I answer out loud.</p></div><button class="hbox aicard sumbox" data-act="askSum" aria-label="Summarize a file"><div class="aih">'+ic('clip')+'<span>Summarize a file</span></div><span class="sumvis" aria-hidden="true"><i>'+ic('note')+'</i></span><p>Pick a PDF, Word or text file and get the key points.</p></button><button class="aibar" data-act="askOpen">'+ic('spark')+'<span>Ask AI</span><small>Type a question</small></button></section>';
+  var h=outsideNote()+gemCard()+(TOUCH?'<button class="drbar" data-act="drOpen"><span class="vnb">'+ic('wave')+'</span><span class="tx"><b>Driving mode · وضع السواقة</b><small>One touch, then talk. It saves by itself and tells you.</small></span></button>':'')+'<button class="vnbar" data-act="vnOpen"><span class="vnb">'+ic('mic')+'</span><span class="tx"><b>Record a voice note</b><small>Speak, and it is written as text and saved.</small></span></button><section class="hero2" aria-label="AI Assistant"><div class="hbox aicard"><div class="aih">'+ic('mic')+'<span>Voice chat</span></div><button class="aiorbbtn" data-act="vcOpen" aria-label="Talk to the assistant. Starts a voice chat">'+aiOrbHTML()+'</button><p>Tap the sphere and talk. I answer out loud.</p></div><button class="hbox aicard sumbox" data-act="askSum" aria-label="Summarize a file"><div class="aih">'+ic('clip')+'<span>Summarize a file</span></div><span class="sumvis" aria-hidden="true"><i>'+ic('note')+'</i></span><p>Pick a PDF, Word or text file and get the key points.</p></button><button class="aibar" data-act="askOpen">'+ic('spark')+'<span>Ask AI</span><small>Type a question</small></button></section>';
   h+='<section class="pccard" aria-label="Create Podcast"><span class="hci">'+ic('podcast')+'</span><div class="tx"><b>Create Podcast</b><small>Turn a note or document into a two-host audio conversation.</small></div><button class="hbtn" data-act="podcast">Create</button></section>';
   h+=taskCardHTML();
   h+=remCardHTML();
@@ -2513,7 +2525,7 @@ function buildAskPrompt(r){
   return p+'Question: '+r.q;
 }
 function askGo(q,opt){
-  opt=opt||{};if(!Voice.sample)return;if(Ask.ctl)return;
+  opt=opt||{};if(!Voice.sample)return;if(Ask.ctl)return;if(gemTalks()&&(Prefs.voice||VC.open))gemAC();
   var att=opt.att!==undefined?opt.att:S.attach;q=String(q||'').trim();
   if(!q&&att)q=att.kind==='image'?'Describe and summarize this image.':'Summarize this.';
   if(!q)return;
@@ -3331,6 +3343,7 @@ function keyPaste(){
 function apiSave(){
   var k=($('#apikey')||{}).value||'',mq=(($('#apimq')||{}).value||'').trim(),md=(($('#apimd')||{}).value||'').trim(),msg=$('#apimsg');
   k=k.trim();if(!k){if(msg)msg.textContent='Paste your API key first.';return}
+  if(/^(AIza|AQ\.)/.test(k)){if(msg)msg.textContent='This is a Google key. It goes in Settings, Google Gemini voice. Your Claude key was not changed.';return}
   if(!/^sk-ant-/.test(k)&&msg)msg.textContent='That doesn’t look like a Claude API key (they start with sk-ant-). Testing anyway…';
   try{localStorage.setItem('desk.apikey',k);localStorage.setItem('desk.apimodels',JSON.stringify({quick:mq||DIRECT_DEF.quick,def:md||DIRECT_DEF.def}))}catch(e){if(msg)msg.textContent='This browser blocked saving the key.';return}
   directOn();if(msg&&/^sk-ant-/.test(k))msg.textContent='Testing…';
@@ -3545,6 +3558,7 @@ function capReport(){
   rows.push(Voice.sample?['ok','Claude answers (AI, Voice chat)','Available.']:waiting?['warn','Claude answers (AI, Voice chat)','Still checking. This can take about 10 seconds after opening. Reopen this check in a moment.']:['bad','Claude answers (AI, Voice chat)','Not available in this view, so Voice chat, Ask AI, summaries and podcasts cannot run here.']);
   rows.push(Speech.t?['ok','Spoken replies','Claude voices are available.']:voices>0?['ok','Spoken replies','Your device’s own voice will be used ('+voices+' voice'+(voices===1?'':'s')+').']:(window.speechSynthesis?['warn','Spoken replies','Your browser has not shared any voices yet. Try the speaker test.']:['bad','Spoken replies','This browser cannot speak aloud.']));
   rows.push(Mic.dict?['ok','Voice typing','Claude dictation is available.']:IN_APP?['warn','Voice typing','Inside the iPhone app, speak with the microphone key on your keyboard. It works in every text box and in Voice chat.']:(SR&&!Mic.blocked)?['warn','Voice typing','Uses the browser’s speech recognition. Some apps block it. Try the microphone test.']:['bad','Voice typing',Mic.blocked?'The microphone was blocked or never started in this view.':'Not offered in this browser or app.']);
+  if(!claude)rows.push(gemKey()?(Date.now()<GEM.down?['warn','Google Gemini voice',gemMsg(GEM.last)+'. The phone’s own voice is used for now.']:['ok','Google Gemini voice','Connected. Arabic and English together.']):['warn','Google Gemini voice','No key on this device. The phone’s own voice is used.']);
   rows.push(window.isSecureContext?['ok','Secure page (https)','Yes.']:['bad','Secure page (https)','No. Browsers refuse microphone access on pages that are not secure.']);
   rows.push(!claude?(ghOn()?['ok','Saving','Synced across your devices through your private GitHub storage.']:['warn','Saving','On this device only. Turn on Settings → Sync between devices.']):S.sync==='local'?['warn','Saving','This device only. Nothing is synced to your Claude account in this view.']:['ok','Saving','Synced to your Claude account.']);
   return rows;
@@ -3923,6 +3937,13 @@ document.addEventListener('click',function(e){
     case 'keyNav':closeDrawer();apiSheet();break;
     case 'keyPaste':keyPaste();break;
     case 'apiSave':apiSave();break;
+    case 'gemSheet':closeDrawer();gemSheet();break;
+    case 'gemHide':try{localStorage.setItem('desk.gemhide','1')}catch(e){}renderAll();toast('You can add it any time in Settings.');break;
+    case 'gemPaste':gemPaste();break;
+    case 'gemSave':gemSave();break;
+    case 'gemForget':gemForget();break;
+    case 'gemHear':gemHear();break;
+    case 'gemPend':gemSay2('Writing…');pendRun().then(function(){if($('#gemmsg'))gemSheet()});break;
     case 'apiForget':apiForget();break;
     case 'restoreGo':restoreGo();break;
     case 'syncSheet':syncSheet();break;
@@ -4158,9 +4179,9 @@ var IOSV=(function(){var m=/Version\/(\d+)/.exec(navigator.userAgent);return IS_
 function arShare(t){t=String(t||'');var a=(t.match(/[\u0600-\u06FF]/g)||[]).length,l=(t.match(/[A-Za-z\u00C0-\u024F]/g)||[]).length;return a+l?a/(a+l):0}
 function langOf(t){return arShare(t)>=0.4?'ar-EG':(/^en/i.test(navigator.language||'')?navigator.language:'en-US')}
 function langName(){return Prefs.lang==='ar'?'عربي مصري':Prefs.lang==='en'?'English':'Auto'}
-function langToggleHTML(){return '<div class="lgsel" role="group" aria-label="Language I speak"><button data-act="lang" data-arg="ar" class="'+(Prefs.lang==='ar'?'on':'')+'" aria-pressed="'+(Prefs.lang==='ar')+'">عربي</button><button data-act="lang" data-arg="en" class="'+(Prefs.lang==='en'?'on':'')+'" aria-pressed="'+(Prefs.lang==='en')+'">English</button></div>'}
+function langToggleHTML(){return gemOn()?'<span class="lgsel lgboth">عربي + English</span>':'<div class="lgsel" role="group" aria-label="Language I speak"><button data-act="lang" data-arg="ar" class="'+(Prefs.lang==='ar'?'on':'')+'" aria-pressed="'+(Prefs.lang==='ar')+'">عربي</button><button data-act="lang" data-arg="en" class="'+(Prefs.lang==='en'?'on':'')+'" aria-pressed="'+(Prefs.lang==='en')+'">English</button></div>'}
 function setLang(v){
-  Prefs.lang=v;savePrefs();
+  Prefs.lang=v;savePrefs();if(Mic.gem)return;
   $$('.lgsel button').forEach(function(b){var on=b.dataset.arg===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   if(DR.open){drUpdate();if(Mic.on){DR.restart=true;micStopNow()}return}
   if(Mic.on&&!VC.open&&!VN.open&&Mic.rec&&Mic.sink){
@@ -4180,7 +4201,8 @@ var ICONV=IS_IOS&&(window.navigator.standalone===true||!!(window.matchMedia&&win
 if(TOUCH)document.documentElement.classList.add('touch');if(IS_IOS)document.documentElement.classList.add('ios');
 var KBTIP='Pick the language with the globe key, then tap the microphone key on the keyboard and speak.';
 /* the home-screen icon view can refuse the app's own microphone; then a tap goes straight to the keyboard's one */
-function noMic(){try{return ICONV&&localStorage.getItem('desk.nomic')==='1'}catch(e){return false}}
+function srNoMic(){try{return ICONV&&localStorage.getItem('desk.nomic')==='1'}catch(e){return false}}
+function noMic(){return srNoMic()&&!gemOn()}
 function setNoMic(v){if(!ICONV)return;try{if(v)localStorage.setItem('desk.nomic','1');else localStorage.removeItem('desk.nomic')}catch(e){}}
 function micField(target){
   if(target==='note')return $('#body');if(target==='vnote')return $('#vntext');if(target==='vc')return $('#vcq');
@@ -4374,7 +4396,7 @@ function noteTalk(q){
   if(!say2){
     if(!c)return false;ar=c.ar;
     if(!c.text){NoteAsk={t:Date.now(),ideas:c.ideas,ar:ar};say2=ar?'حاضر. قول الملاحظة وأنا أحفظها.':'Sure. What should the note say?'}
-    else{var n=noteMake(c.text,c.ideas);say2=ar?'اتحفظت.':'Saved.';acts.push({label:(c.ideas?'Idea':'Note')+' saved: '+noteTitle(n),id:n.id,undo:function(){Store.remove(n.id)}})}
+    else{var n=noteMake(c.text,c.ideas);say2=gemReady()?(ar?'اتحفظت: ':'Saved: ')+readBack(c.text):ar?'اتحفظت.':'Saved.';acts.push({label:(c.ideas?'Idea':'Note')+' saved: '+noteTitle(n),id:n.id,undo:function(){Store.remove(n.id)}})}
   }
   S.ask.push({role:'user',text:q,att:null});var en={role:'assistant',text:say2,pending:false,acts:acts,at:Date.now()};S.ask.push(en);
   drawChat();chatSave();if(acts.length)refresh(false);
@@ -4386,17 +4408,17 @@ function vcActs(){
 }
 
 /* ============ Driving mode: one touch, then talk. Notes save themselves and are confirmed aloud ============ */
-var DR={open:false,state:'idle',text:'',live:'',id:null,wake:false,lastT:0,tail:0,idle:0,timer:0,tok:0,note:null,msg:'',lock:null};
+var DR={shown:'',told:false,open:false,state:'idle',text:'',live:'',id:null,wake:false,lastT:0,tail:0,idle:0,timer:0,tok:0,note:null,msg:'',lock:null};
 function drAr(){return Prefs.lang!=='en'}
 var DRT={
-  listen:['بسمعك… اتكلم','Listening… speak now'],wait:['قول «ملاحظة» وبعدها كلامك','Say “note”, then your words'],saving:['بحفظ…','Saving…'],idle:['دوس في أي مكان واتكلم','Touch anywhere and speak'],
+  listen:['بسمعك… اتكلم','Listening… speak now'],wait:['قول «ملاحظة» وبعدها كلامك','Say “note”, then your words'],saving:['بحفظ…','Saving…'],start:['ثانية واحدة…','One second…'],write:['بكتب كلامك…','Writing what you said…'],again:['للملاحظة اللي بعدها، دوس على الشاشة.','Touch the screen for the next note.'],idle:['دوس في أي مكان واتكلم','Touch anywhere and speak'],
   saved:['اتحفظت: ','Saved: '],none:['ماسمعتش حاجة. دوس على الشاشة واتكلم.','I heard nothing. Touch the screen and speak.'],ask:['قول الملاحظة.','Say your note.'],
   off:['المايك مش شغال هنا. ممكن تكون مكالمة ماسكاه، أو الـ iPhone مانعه في الأيقونة.','The microphone isn’t working here. A call may be using it, or the iPhone blocks it in this icon view.'],
   bye:['وقفت السمع. دوس على الشاشة لو عايز تكمل.','I stopped listening. Touch the screen to go on.'],undone:['اتمسحت آخر ملاحظة.','The last note was removed.']};
 function drT(k){return DRT[k][drAr()?0:1]}
 function drOpen(){
   if(Mic.on)micStopNow();stopSpeech();unlockSpeech();closeSheet();closeDrawer();
-  DR.open=true;DR.id=null;DR.note=null;DR.idle=0;DR.msg='';DR.tok++;drRender();drLock();
+  if(gemReady())gemAC();DR.shown='';DR.told=false;DR.open=true;DR.id=null;DR.note=null;DR.idle=0;DR.msg='';DR.tok++;drRender();drLock();
   (function go(){if(!DR.open)return;if(Mic.on||Mic.sink){setTimeout(go,120);return}drListen(true)})();
 }
 function drLock(){try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(l){if(DR.open)DR.lock=l;else l.release()},function(){})}catch(e){}}
@@ -4409,7 +4431,7 @@ function drRender(){
 function drUpdate(){
   var s=$('#drst');if(!s)return;var b=$('#drmic');s.textContent=DR.msg||(DR.state==='listen'?drT(DR.wake?'wait':'listen'):DR.state==='saving'?drT('saving'):drT('idle'));
   b.classList.toggle('rec',DR.state==='listen'&&!DR.wake);b.classList.toggle('soft',DR.state==='listen'&&DR.wake);
-  $('#drlive').textContent=DR.wake&&!drWake(DR.text+' '+DR.live)?'':(DR.text+' '+DR.live).trim();
+  $('#drlive').textContent=DR.shown?DR.shown:DR.wake&&!drWake(DR.text+' '+DR.live)?'':(DR.text+' '+DR.live).trim();
   var n=DR.note&&items.get(DR.note);$('#drfoot').innerHTML=n?'<button class="drb" data-act="drUndo">'+(drAr()?'امسح آخر ملاحظة':'Remove last note')+'</button><button class="drb" data-act="drShow">'+(drAr()?'افتحها':'Open it')+'</button>':'<button class="drb" data-act="drType">'+(drAr()?'اكتبها أو عدّلها':'Type or edit instead')+'</button>';
 }
 /* in waiting mode only words that start with "note" count, so talk in the car is not kept */
@@ -4430,14 +4452,20 @@ function drListen(first){
   if(!DR.open)return;
   if(first){DR.wake=false;DR.text='';DR.live='';DR.id=null;DR.tail=0}
   DR.state='listen';if(first)DR.msg='';DR.lastT=0;drUpdate();
+  DR.shown='';
+  /* waiting for the word "note" uses the phone's own listening, so talk in the car is never sent to Google */
+  if(DR.wake&&gemReady()&&(!SR||Mic.blocked||srNoMic())){drRest();return}
   if(!Mic.supported()||noMic()){drOff();return}
-  micToggle('dr',{keep:true,quiet:true,
-    final:function(t){DR.text=(DR.text+' '+t.trim()).trim();DR.live='';DR.lastT=Date.now();if(DR.wake&&!drWake(DR.text)&&!drOrder(DR.text)){DR.text='';drUpdate();return}drKeep();drSoon();drUpdate()},
+  micToggle('dr',{keep:true,quiet:true,wake:DR.wake,beep:true,gemEnd:2300,
+    phase:function(p){if(p==='write'){DR.stop=true;DR.state='saving';DR.msg=drT('write')}else DR.msg=p==='start'?drT('start'):'';drUpdate()},
+    failed:function(m){DR.stop=false;if(!DR.open){toast(m,9000);return}drIdle();drSay(m)},
+    final:function(t){DR.text=(DR.text+' '+t.trim()).trim();DR.live='';DR.lastT=Date.now();if(DR.wake&&!drWake(DR.text)&&!drOrder(DR.text)){DR.text='';drUpdate();return}drKeep();if(!Mic.gem)drSoon();drUpdate()},
     live:function(t){DR.live=t||'';if(t){DR.lastT=Date.now();DR.msg='';drHold();drSoon()}drUpdate()},
-    done:function(){drDone()},blocked:function(){drOff()}});
+    done:function(){drDone()},blocked:function(){if(DR.wake&&gemReady())drRest();else drOff()}});
 }
 /* a pause of almost three seconds ends the note */
 function drSoon(){clearTimeout(DR.timer);DR.timer=setTimeout(function(){if(DR.open&&Mic.on&&Mic.target==='dr')micStopNow()},2800)}
+function drRest(){drIdle();if(DR.told){DR.msg=drT('again');drUpdate();return}DR.told=true;drSay(drT('again'))}
 function drDone(){
   clearTimeout(DR.timer);if(!DR.open)return;DR.live='';
   if(DR.restart){DR.restart=false;setTimeout(function(){drListen(false)},250);return}
@@ -4446,9 +4474,9 @@ function drDone(){
   if(DR.text.trim()&&!DR.stop&&DR.tail<3&&DR.lastT&&Date.now()-DR.lastT<2000){DR.tail++;var len=DR.text.length;drListen(false);DR.timer=setTimeout(function(){if(DR.open&&Mic.on&&DR.text.length===len&&!DR.live)micStopNow()},3500);return}
   DR.stop=false;drFinish();
 }
-function drSay(t,then){
-  DR.msg=t;drUpdate();var tok=++DR.tok,go=function(){if(!DR.open||tok!==DR.tok)return;tok=-1;then&&then()};
-  audioMode('playback');say(t).then(function(){setTimeout(go,180)},go);setTimeout(go,Math.max(4000,t.length*130));
+function drSay(t,then,show){
+  DR.shown=show||'';DR.msg=show?drT('saved').replace(/[:\s]+$/,''):t;drUpdate();var tok=++DR.tok,go=function(){if(!DR.open||tok!==DR.tok)return;tok=-1;then&&then()};
+  audioMode('playback');say(t).then(function(){setTimeout(go,180)},go);setTimeout(go,Math.max(4000,t.length*130)+(gemTalks()?12000:0));
 }
 function drFinish(){
   var had=DR.text.trim(),was=DR.wake,wk=was?drWake(had):noteCmd(had);
@@ -4456,8 +4484,8 @@ function drFinish(){
   if(was&&drOrder(had)==='undo'&&DR.note){DR.text='';drUndo(true);return}
   var n=drKeep();
   if(n){
-    DR.state='saving';DR.note=n.id;DR.idle=0;var body=n.body,id=n.id,w=noteTitle(n).split(/\s+/).slice(0,8).join(' ');DR.text='';DR.id=null;refresh(false);ghSchedule(200);
-    drSay(drT('saved')+w,function(){mixFix(id,'body',body);drNext()});return;
+    DR.state='saving';DR.note=n.id;DR.idle=0;var body=n.body,id=n.id,w=gemReady()?readBack(body):noteTitle(n).split(/\s+/).slice(0,8).join(' ');DR.text='';DR.id=null;refresh(false);ghSchedule(200);
+    drSay(drT('saved')+w,function(){DR.shown='';mixFix(id,'body',body);drNext()},gemReady()?body:'');return;
   }
   if(wk&&!wk.text){drSay(drT('ask'),function(){drListen(true)});return}
   DR.text='';
@@ -4482,7 +4510,9 @@ function drTap(){
 function drUndo(spoken){var n=DR.note&&items.get(DR.note);if(n){Store.remove(n.id);refresh(false);ghSchedule(200)}DR.note=null;if(spoken)drSay(drT('undone'),function(){drNext()});else{DR.msg=drT('undone');drUpdate()}}
 function drEnd(){
   var t=DR.open&&(DR.text+' '+DR.live).trim();if(t&&!DR.wake){DR.text=t;drKeep()}
-  DR.open=false;DR.tok++;clearTimeout(DR.timer);if(Mic.on||Mic.sink){Mic.sink={final:function(){},done:function(){}};micStopNow()}stopSpeech();
+  /* closed while still listening or writing: finish in the background and keep the note */
+  var bg=Mic.gem&&Mic.gem.target==='dr'?Mic.gem:null;if(bg){var nid=DR.id,fin={final:function(){},done:function(b){b=String(b||'').trim();if(!b)return;var c=noteCmd(b),n=nid&&items.get(nid);b=c&&c.text?c.text:b;if(n){n.body=b;tagCache.delete(n.id);Store.put(n)}else{n=noteMake(b,false);n.voice=true;Store.put(n)}renderAll();toast('Your spoken note is saved.',7000,'Open',function(){openNote(n.id)})},failed:function(m){toast(m,9000)}};bg.sink=fin;Mic.sink=fin;gemStop(bg)}
+  DR.open=false;DR.tok++;clearTimeout(DR.timer);if(!bg&&(Mic.on||Mic.sink)){Mic.sink={final:function(){},done:function(){}};micStopNow()}stopSpeech();
   try{if(DR.lock)DR.lock.release();localStorage.removeItem('desk.drhold')}catch(e){}DR.lock=null;var el=$('#dr');el.hidden=true;el.innerHTML='';renderAll();
 }
 /* words heard just before the app was closed come back as a note */
@@ -4492,6 +4522,283 @@ document.addEventListener('visibilitychange',function(){
   if(document.hidden){if(!DR.wake){DR.text=(DR.text+' '+DR.live).trim();DR.live='';drKeep()}if(Mic.on&&Mic.target==='dr'){DR.stop=true;micStopNow()}}
   else{drLock();if(DR.state==='listen'&&!Mic.on&&!Mic.sink)drNext()}
 });
+
+/* ============ Google Gemini voice, with the person's own key. The key and the recordings stay on this device ============ */
+var GEM={ac:null,down:0,downT:0,tok:0,src:null,res:null,cache:{},order:[],live:{},legacy:false,tryKey:'',told:0,idle:0,granted:false};
+var GEM_URL='https://generativelanguage.googleapis.com/v1beta/',GEM_STT='gemini-transcribe-1',GEM_TTS='gemini-3.8-flash-lite-tts',GEM_ALT='gemini-3.5-flash-lite',GEM_VOICE='Sulafat';
+var GEM_BASE=[['Sulafat','Warm'],['Charon','Clear, informative'],['Achird','Friendly'],['Kore','Firm'],['Vindemiatrix','Gentle']];
+function gemKey(){try{return localStorage.getItem('desk.gemkey')||''}catch(e){return ''}}
+function gemSet(p){var o=lsObj('desk.gemset');if(p){Object.assign(o,p);try{localStorage.setItem('desk.gemset',JSON.stringify(o))}catch(e){}}return o}
+function gemReady(){return standalone()&&!!gemKey()}
+function gemAudio(){return !!(window.AudioContext||window.webkitAudioContext)}
+function gemOn(){return gemReady()&&gemAudio()&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)&&Date.now()>=GEM.down}
+function gemTalks(){return gemReady()&&gemAudio()&&!Speech.t&&gemSet().talk!==false&&navigator.onLine!==false&&Date.now()>=GEM.downT}
+/* one sound engine, started inside a tap and rested afterwards so it does not hold the phone's sound */
+function gemAC(){
+  if(!gemAudio())return null;
+  if(!GEM.ac||GEM.ac.state==='closed'){try{GEM.ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}
+  if(GEM.ac.state!=='running'){try{var p=GEM.ac.resume();if(p&&p.catch)p.catch(function(){})}catch(e){}}
+  gemRest();return GEM.ac;
+}
+function gemRest(){clearTimeout(GEM.idle);GEM.idle=setTimeout(function(){if(GEM.src||Mic.gem||DR.open||VC.open||VN.open){gemRest();return}try{if(GEM.ac&&GEM.ac.state==='running')GEM.ac.suspend().catch(function(){})}catch(e){}},25000)}
+function gemAwake(){/* resolves when sound can play, rejects when the phone keeps it asleep */
+  var ac=gemAC();return new Promise(function(res,rej){if(!ac){rej({code:'sound'});return}var t0=Date.now();(function w(){if(ac.state==='running')res(ac);else if(Date.now()-t0>1300)rej({code:'sound'});else setTimeout(w,40)})()});
+}
+
+/* ----- requests ----- */
+function gemErr(status,j){
+  var e=(j&&j.error)||{},c=String(e.code||e.status||'').toLowerCase(),m=String(e.message||'');
+  var code=status===401||/api[ _]key/i.test(m)||c==='authentication'?'bad_key':status===402||c==='payment_required'||(status===400&&/billing/i.test(m))?'no_credit':status===403?'denied':
+    status===429?(c==='quota_exceeded'||/per ?day|daily/i.test(m)?'day':'busy'):status===404?'model':status>=500?'server':'bad';
+  return {code:code,message:m.slice(0,200),status:status};
+}
+function gemPost(path,body,ms){
+  var ctl=window.AbortController?new AbortController():null,late=false,t=setTimeout(function(){late=true;if(ctl)ctl.abort()},ms||25000);
+  return fetch(GEM_URL+path,{method:body?'POST':'GET',signal:ctl?ctl.signal:undefined,headers:Object.assign({'x-goog-api-key':GEM.tryKey||gemKey()},body?{'content-type':'application/json'}:{}),body:body?JSON.stringify(body):undefined}).then(function(r){
+    return r.json().catch(function(){return {}}).then(function(j){clearTimeout(t);if(!r.ok)throw gemErr(r.status,j);return j});
+  },function(){clearTimeout(t);throw {code:late?'slow':'net'}});
+}
+function gemOut(j,type){
+  var out=[];(j.steps||[]).forEach(function(s){if(s&&s.type&&s.type!=='model_output')return;(s.content||[]).forEach(function(c){if(c&&c.type===type)out.push(c)})});
+  return out;
+}
+/* the older Google address is used only when the new one cannot be reached or does not know the model */
+function gemTwo(first,second){
+  if(GEM.legacy)return second();
+  return first().catch(function(e){if(e.code!=='model'&&!(e.code==='net'&&navigator.onLine!==false))throw e;return second().then(function(x){GEM.legacy=true;return x},function(){throw e})});
+}
+function gemWrite(blob,hint){
+  return blobB64(blob).then(function(d){
+    return gemTwo(function(){
+      var b={model:GEM_STT,store:false,input:[{type:'audio',data:d,mime_type:'audio/wav'}]};if(hint)b.generation_config={transcription_config:{language_codes:['ar-EG','en-US']}};
+      return gemPost('interactions',b,30000).then(function(j){return gemOut(j,'text').map(function(c){return c.text||''}).join('')});
+    },function(){
+      return gemPost('models/'+GEM_ALT+':generateContent',{contents:[{parts:[{inlineData:{mimeType:'audio/wav',data:d}},{text:'Write exactly what is said in this recording. Write Arabic words in Arabic letters and English words in English letters. Do not translate, answer, correct or add anything. If nobody speaks, reply with nothing.'}]}]},30000).then(gemLegacy).then(function(p){return p.map(function(x){return x.text||''}).join('')});
+    });
+  }).then(function(t){t=String(t||'').replace(/[ \t\u00a0]+/g,' ').trim();
+    /* short clips can be taken for another language: ask once more, for Egyptian Arabic and English */
+    if(!hint&&t&&(/[\u0400-\u05FF\u0700-\u10FF\u3040-\uD7AF]/.test(t)||/[\u06CC\u06A9\u067E\u0686\u06AF\u0679\u06D2]/.test(t)))return gemWrite(blob,true);
+    return t});
+}
+function gemLegacy(j){var c=(j.candidates||[])[0];return ((c&&c.content&&c.content.parts)||[]).filter(function(p){return !p.thought})}
+function gemAgain(fn){return fn().catch(function(e){if(!/^(net|slow|server|busy)$/.test(e.code)||navigator.onLine===false)throw e;return new Promise(function(r){setTimeout(r,1200)}).then(fn)})}
+
+/* what to say when Google does not do it */
+var GEMSG={bad_key:['Google رفضت مفتاح Gemini','Google refused the Gemini key'],denied:['Google مش سامحة للمفتاح ده بالصوت','Google doesn’t let this key use voice'],no_credit:['رصيد Google خلص','The Google credit is used up'],
+  day:['الحد المجاني بتاع Google خلص النهارده','Today’s free Google limit is used up'],busy:['طلبات كتير على Google في نفس الدقيقة','Too many Google requests in one minute'],net:['مفيش اتصال بالنت','There is no internet connection'],
+  slow:['Google ما ردتش','Google didn’t answer'],server:['Google ما ردتش','Google didn’t answer'],model:['صوت Google مش متاح للمفتاح ده','This Google voice isn’t available to your key'],bad:['Google ما قبلتش الطلب','Google didn’t accept the request'],sound:['صوت الموبايل مش جاهز','The sound didn’t start']};
+function gemMsg(c,ar){return (GEMSG[c]||GEMSG.server)[ar?0:1]}
+function gemWait(c){return {bad_key:216e5,denied:216e5,model:216e5,day:36e5,no_credit:36e5,busy:45e3,net:15e3,bad:6e5,sound:1}[c]||6e4}
+function gemDown(e,talk){var t=Date.now()+gemWait(e.code);if(talk)GEM.downT=t;else GEM.down=t;if(e.code==='bad_key'||e.code==='denied')GEM.down=GEM.downT=t;GEM.last=e.code}
+
+/* ----- recordings that could not be written yet: kept on this device only, written later ----- */
+function pendDo(mode,fn){return idbOpen().then(function(db){return new Promise(function(res,rej){var t=db.transaction('kv',mode),o={v:null};fn(t.objectStore('kv'),o);t.oncomplete=function(){res(o.v)};t.onerror=t.onabort=function(){rej(t.error)}})})}
+function pendPut(p){return pendDo('readwrite',function(s){s.put(p,'gemrec:'+p.id)}).catch(function(){return null})}
+function pendDel(id){return pendDo('readwrite',function(s){s.delete('gemrec:'+id)}).catch(function(){})}
+function pendKeys(){return pendDo('readonly',function(s,o){var q=s.getAllKeys();q.onsuccess=function(){o.v=q.result.filter(function(k){return /^gemrec:/.test(k)&&!GEM.live[k.slice(7)]})}}).then(function(v){return v||[]},function(){return []})}
+var PendOn=false;
+function pendRun(){
+  if(PendOn||!gemOn()||navigator.onLine===false||Mic.gem)return Promise.resolve(0);PendOn=true;var made=0;
+  return pendKeys().then(function(ks){
+    return ks.reduce(function(pr,k){return pr.then(function(go){if(!go)return false;
+      return pendDo('readonly',function(s,o){var q=s.get(k);q.onsuccess=function(){o.v=q.result}}).then(function(p){
+        if(!p||!p.buf){pendDel(k.slice(7));return true}
+        return gemWrite(new Blob([p.buf],{type:'audio/wav'})).then(function(t){
+          if(t){var n=noteMake(t,false);n.voice=true;n.created=p.at;Store.put(n);made++}
+          return pendDel(p.id).then(function(){return true});
+        },function(e){if(e.code==='bad'){p.n=(p.n||0)+1;if(p.n>4)return pendDel(p.id).then(function(){return true});return pendPut(p).then(function(){return true})}gemDown(e);return false});
+      })})},Promise.resolve(true));
+  }).then(function(){PendOn=false;if(made){refresh(false);if(S.nav.value==='home')renderAll();toast(made===1?'I wrote the recording that was waiting. It is in Notes.':'I wrote '+made+' recordings that were waiting. They are in Notes.',9000)}return made},function(){PendOn=false;return made});
+}
+window.addEventListener('online',function(){setTimeout(function(){GEM.down=GEM.last==='net'?0:GEM.down;pendRun()},1500)});
+setInterval(function(){if(!document.hidden&&gemReady())pendRun()},120000);setTimeout(function(){if(gemReady())pendRun()},4000);
+
+/* ----- listening: one tap, speak in both languages, it stops by itself when it should ----- */
+function wavOf(parts,rate){
+  var n=0;parts.forEach(function(p){n+=p.length});var b=new ArrayBuffer(44+n*2),v=new DataView(b),o=44,s=function(p,t){for(var i=0;i<t.length;i++)v.setUint8(p+i,t.charCodeAt(i))};
+  s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*2,true);
+  parts.forEach(function(p){for(var i=0;i<p.length;i++,o+=2)v.setInt16(o,p[i],true)});return b;
+}
+function gemPhase(g,p){
+  g.phase=p;if(Mic.gem!==g)return;var s=Mic.sink;if(s&&s.phase){s.phase(p);return}
+  liveShow({start:'Starting the microphone…',listen:'Listening… Arabic and English',write:'Writing…'}[p]);
+}
+var GEMKEEP={dr:1,vnote:1,note:1,quick:1};
+function gemStart(target,sink){
+  var g={target:target,sink:sink,end:sink.gemEnd||(sink.keep?0:1500),wait:sink.keep&&!sink.gemEnd?0:9000,buf:'',chain:Promise.resolve(),seg:[],segMs:0,sil:0,voiced:0,inSeg:false,spoke:false,ms:0,rms:[],peak:0,max:0,hp:[0,0,0,0],pos:0,stopped:false,err:null,kept:0,stream:null};
+  Mic.target=target;Mic.sink=sink;Mic.buf='';Mic.on=true;Mic.stopping=false;Mic.gem=g;Mic.rec=null;clearTimeout(Mic.force);clearTimeout(Mic.watch);clearTimeout(Mic.watch2);syncMic();gemPhase(g,'start');
+  audioMode('play-and-record');var ac=gemAC();if(!ac){gemNoMic(g,'');return}
+  g.dog=setTimeout(function(){gemNoMic(g,'')},GEM.granted?9000:40000);
+  var ask;try{ask=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){ask=Promise.reject(e)}
+  ask.then(function(st){
+    GEM.granted=true;clearTimeout(g.dog);g.stream=st;if(Mic.gem!==g||g.stopped){gemFree(g);return}
+    if(ac.state!=='running'){try{ac.resume().catch(function(){})}catch(e){}}
+    g.in=ac.createMediaStreamSource(st);g.node=ac.createScriptProcessor(4096,1,1);g.node.onaudioprocess=function(e){gemBlock(g,e.inputBuffer.getChannelData(0),ac.sampleRate)};g.in.connect(g.node);g.node.connect(ac.destination);
+    g.dog=setTimeout(function(){if(!g.ms||!g.max)gemNoMic(g,'busy')},5000);
+    if(sink.beep)gemBeep(ac);gemPhase(g,'listen');
+  }).catch(function(e){gemNoMic(g,e&&e.name==='NotAllowedError'?'no':'')});
+}
+function gemBeep(ac){try{var o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;o.frequency.value=880;v.gain.setValueAtTime(0.0001,t);v.gain.exponentialRampToValueAtTime(0.16,t+0.02);v.gain.exponentialRampToValueAtTime(0.0001,t+0.15);o.connect(v);v.connect(ac.destination);o.start(t);o.stop(t+0.16)}catch(e){}}
+function gemFree(g){
+  clearTimeout(g.dog);try{if(g.node){g.node.onaudioprocess=null;g.node.disconnect()}if(g.in)g.in.disconnect()}catch(e){}g.node=g.in=null;
+  try{if(g.stream)g.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}g.stream=null;audioMode('playback');gemLevel(0);
+}
+function gemLevel(v){['#drmic','#vnmic','.bigmic'].forEach(function(q){var e=$(q);if(e)e.style.setProperty('--lv',v.toFixed(2))})}
+/* the microphone itself did not open: go on with what worked before, and say why */
+function gemNoMic(g,why){
+  if(Mic.gem!==g||g.stopped)return;g.stopped=true;gemFree(g);var s=Mic.sink,tg=g.target;Mic.gem=null;Mic.on=false;Mic.sink=null;Mic.target=null;syncMic();
+  GEM.down=Date.now()+60000;
+  var t=why==='no'?'The microphone isn’t allowed for the app. Allow it in the phone’s settings, then try again.':'The microphone didn’t open. A phone call or another app may be using it.';
+  if(why==='no'||!SR||Mic.blocked||srNoMic()){if(s&&s.blocked)s.blocked(t);else micHelp(t,tg);return}
+  micToggle(tg,s);
+}
+function gemBlock(g,x,rate){
+  if(g.stopped||Mic.gem!==g)return;
+  var step=rate/16000,n=Math.floor((x.length-g.pos)/step),out=new Int16Array(Math.max(0,n)),i,j,sum=0,h=g.hp,ms=x.length/rate*1000,k=0;
+  for(i=0;i<n;i++){var a=Math.floor(g.pos+i*step),b=Math.max(a+1,Math.min(x.length,Math.floor(g.pos+(i+1)*step))),q=0;for(j=a;j<b;j++)q+=x[j];q/=b-a;q=Math.max(-1,Math.min(1,q));out[i]=q*32767;
+    /* the engine of a car is low: measure the voice above it */
+    var y=q-h[0]+0.89*h[1];h[0]=q;h[1]=y;var z=y-h[2]+0.89*h[3];h[2]=y;h[3]=z;sum+=z*z;k++}
+  g.pos=g.pos+n*step-x.length;if(g.pos<0)g.pos=0;
+  var r=k?Math.sqrt(sum/k):0;g.ms+=ms;if(r>g.max)g.max=r;
+  if(g.sink.beep&&g.ms<260)return;
+  g.rms.push(r);if(g.rms.length>95)g.rms.shift();var floor=Math.min.apply(null,g.rms),talk=r>Math.max(0.006,floor*2.6);if(r/(floor||0.0005)>g.peak)g.peak=r/(floor||0.0005);
+  gemLevel(Math.min(1,r*9));
+  g.seg.push(out);g.segMs+=ms;
+  if(talk){g.inSeg=true;g.spoke=true;g.sil=0;g.voiced+=ms}
+  else{g.sil+=ms;if(!g.inSeg&&!g.wait)while(g.segMs>500&&g.seg.length>1){g.segMs-=g.seg.shift().length/16}}
+  if(g.inSeg){
+    if(g.end&&g.sil>=g.end){gemStop(g);return}
+    if(!g.end&&g.sil>=1500)gemCut(g);
+    else if(g.segMs>=55000)gemCut(g);
+  }else if(g.wait&&g.ms>=g.wait){/* nothing clear was heard: send it anyway if there was some sound, a quiet voice is still a voice */
+    if(g.max>0.003&&g.peak>1.6)g.inSeg=true,g.voiced=999;gemStop(g)}
+  else if(!g.wait&&g.sil>150000)gemStop(g);
+}
+function gemCut(g){
+  var parts=g.seg,ok2=g.inSeg&&g.voiced>=170;if(g.sil>700){var drop=g.sil-500;while(parts.length>1&&drop>parts[parts.length-1].length/16){drop-=parts.pop().length/16}}
+  g.seg=[];g.segMs=0;g.inSeg=false;g.voiced=0;g.sil=0;if(!ok2)return;
+  var id=newId('r'),buf=wavOf(parts,16000),blob=new Blob([buf],{type:'audio/wav'}),keep=!!GEMKEEP[g.target];GEM.live[id]=1;
+  var saved=keep?pendPut({id:id,buf:buf,at:Date.now()}):Promise.resolve();
+  var job=gemAgain(function(){return gemWrite(blob)});job.catch(function(){});
+  g.chain=g.chain.then(function(){return job}).then(function(t){
+    if(t&&!g.drop){g.buf+=' '+t;if(Mic.gem===g)Mic.buf=g.buf;var s=g.sink;if(s&&s.final)s.final(' '+t)}
+    return saved.then(function(){return pendDel(id)}).then(function(){delete GEM.live[id]});
+  },function(e){delete GEM.live[id];if(g.drop||!keep)saved.then(function(){pendDel(id)});else g.kept++;g.err=e;gemDown(e);if(!g.stopped&&Mic.gem===g)gemStop(g)});
+}
+function gemStop(g){
+  if(g.stopped)return;g.stopped=true;Mic.stopping=true;gemFree(g);if(g.inSeg)gemCut(g);gemPhase(g,'write');
+  g.chain.then(function(){gemDone(g)});
+}
+function gemDone(g){
+  if(Mic.gem!==g)return;Mic.gem=null;
+  if(!g.err){micFinish();return}
+  var c=g.err.code,ar=DR.open&&drAr(),m=gemMsg(c,ar)+(g.kept?(ar?'. صوتك محفوظ هنا، وهكتبه لما ترجع.':'. Your recording is kept on this device and I will write it when it works again.'):(ar?'.':'. The next tap uses the phone’s own voice typing.'));
+  if(g.buf.trim()){micFinish();toast(m,9000);return}
+  var s=Mic.sink;Mic.sink=null;micFinish();if(s&&s.failed)s.failed(m,c);else toast(m,9000);
+}
+/* closed without saving: nothing is sent on or kept */
+function gemCancel(){
+  var g=Mic.gem;if(!g)return;g.drop=true;g.stopped=true;g.inSeg=false;gemFree(g);Mic.gem=null;Mic.sink=null;micFinish();
+}
+
+/* ----- speaking in a natural voice ----- */
+function gemPieces(text){
+  var s=String(text||'').replace(/[<>|]/g,' ').replace(/[ \t\u00a0]+/g,' ').match(/[^.!?\u061F\n]+[.!?\u061F\n]*["\u201D\u2019)]?\s*/g)||[],out=[],cur='';
+  s.forEach(function(t){if(!/[\p{L}\p{N}]/u.test(t)){cur+=t;return}var max=out.length?600:170;if(cur&&(cur+t).length>max){out.push(cur.trim());cur=t}else cur+=t;
+    while(cur.length>900){var c=cur.lastIndexOf(' ',900);if(c<300)c=900;out.push(cur.slice(0,c).trim());cur=cur.slice(c)}});
+  if(cur.trim())out.push(cur.trim());return out.filter(function(p){return /[\p{L}\p{N}]/u.test(p)});
+}
+function b64Buf(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer}
+function gemSound(text,voice){/* text to a sound file */
+  var v=voice||gemSet().voice||GEM_VOICE;
+  return gemTwo(function(){
+    return gemPost('interactions',{model:GEM_TTS,store:false,input:[{type:'user_input',content:[{type:'text',text:text}]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:v}]}},20000).then(function(j){var a=gemOut(j,'audio').pop();if(!a||!a.data)throw {code:'server'};return b64Buf(a.data)});
+  },function(){
+    return gemPost('models/'+GEM_TTS+':generateContent',{contents:[{parts:[{text:text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:/^[A-Z][a-z]+$/.test(v)?v:GEM_VOICE}}}}},20000).then(gemLegacy).then(function(p){var a=p.filter(function(x){return x.inlineData})[0];if(!a)throw {code:'server'};return b64Buf(a.inlineData.data)});
+  }).catch(function(e){/* a voice that Google no longer has: go back to a standard one */
+    if((e.code==='bad'||e.code==='model')&&v!==GEM_VOICE){gemSet({voice:GEM_VOICE});return gemSound(text,GEM_VOICE)}throw e});
+}
+function gemDecode(ac,buf){
+  var u=new Uint8Array(buf);if(!(u[0]===82&&u[1]===73&&u[2]===70&&u[3]===70)){var n=Math.floor(buf.byteLength/2),dv=new DataView(buf),ab=ac.createBuffer(1,Math.max(1,n),24000),ch=ab.getChannelData(0);for(var i=0;i<n;i++)ch[i]=dv.getInt16(i*2,true)/32768;return Promise.resolve(ab)}
+  return new Promise(function(res,rej){var p=ac.decodeAudioData(buf.slice(0),res,function(){rej({code:'sound'})});if(p&&p.catch)p.catch(function(){rej({code:'sound'})})});
+}
+function gemVoiceOf(text){
+  var k=(gemSet().voice||'')+'|'+text;if(GEM.cache[k])return GEM.cache[k];
+  var p=gemSound(text);GEM.cache[k]=p;GEM.order.push(k);if(GEM.order.length>16)delete GEM.cache[GEM.order.shift()];p.catch(function(){delete GEM.cache[k]});return p;
+}
+function gemPlay(buf,on){
+  audioMode('playback');
+  return gemAwake().then(function(ac){return gemDecode(ac,buf).then(function(ab){return new Promise(function(res){
+    var s=ac.createBufferSource(),over=false,fin=function(){if(over)return;over=true;if(GEM.src===s)GEM.src=null;if(GEM.res===fin)GEM.res=null;res()};
+    s.buffer=ab;s.connect(ac.destination);s.onended=fin;GEM.src=s;GEM.res=fin;if(on)on();s.start();setTimeout(fin,(ab.duration||1)*1000+2500);
+  })})});
+}
+function gemHush(){GEM.tok++;var s=GEM.src,r=GEM.res;GEM.src=null;GEM.res=null;if(s){try{s.onended=null;s.stop()}catch(e){}}if(r)r()}
+function gemTell(e){if(e.code!=='sound')gemDown(e,true);if(Date.now()-GEM.told>60000&&e.code!=='sound'){GEM.told=Date.now();toast(gemMsg(e.code)+'. I am using the phone’s own voice for now.',7000)}}
+function gemSay(text){
+  gemHush();var tok=GEM.tok,ps=gemPieces(text);if(!ps.length)return Promise.resolve();setSpeaking(true);
+  function run(i){
+    if(tok!==GEM.tok||i>=ps.length)return Promise.resolve();var cur=gemVoiceOf(ps[i]);
+    return cur.then(function(b){if(tok!==GEM.tok)return;if(ps[i+1])gemVoiceOf(ps[i+1]).catch(function(){});return gemPlay(b)}).then(function(){return run(i+1)},function(e){
+      if(tok!==GEM.tok)return;gemTell(e);if(window.speechSynthesis&&window.SpeechSynthesisUtterance)return fbSay(ps.slice(i).join(' '))});
+  }
+  return run(0).then(function(){if(tok===GEM.tok)setSpeaking(false)});
+}
+function stGem(me,p,after,dev){
+  me.left++;var b=gemVoiceOf(p);b.catch(function(){});
+  me.chain=(me.chain||Promise.resolve()).then(function(){if(ST!==me||!me.on)return;return b.then(function(x){if(ST!==me||!me.on)return;return gemPlay(x)})}).then(after,function(e){
+    if(ST!==me||!me.on){after();return}gemTell(e);return new Promise(function(r){dev(p,r)}).then(after)});
+}
+function readBack(t){var w=String(t||'').trim().split(/\s+/);return w.length>60?w.slice(0,60).join(' ')+(AR_RE.test(t)?'… والباقي محفوظ.':'… the rest is saved.'):w.join(' ')}
+
+/* ----- the key and the voice ----- */
+function gemCard(){
+  if(!standalone()||gemKey())return '';try{if(localStorage.getItem('desk.gemhide'))return ''}catch(e){}
+  return '<div class="keycard" role="note"><b>Arabic and English together, in a natural voice</b>Paste your Google Gemini key once on this device. Your Claude key stays as it is.<button data-act="gemSheet">Add Gemini key</button><button class="kcno" data-act="gemHide">Not now</button></div>';
+}
+function gemSheet(){
+  var k=gemKey(),o=gemSet(),vs=(o.list||[]).map(function(v){return [v.id,v.n+(v.d?' · '+v.d:'')]});GEM_BASE.forEach(function(v){vs.push([v[0],v[0]+' · '+v[1]])});
+  openSheet('<h3>Google Gemini voice</h3><p class="p">Writes what you say in Arabic and English together, and reads answers in a natural voice. It is separate from your Claude key, which stays as it is.</p>'+
+    '<div class="fld" style="margin:6px 10px"><label for="gemkey">Gemini API key'+(k?' <span class="gok">Saved on this device</span>':'')+'</label><div class="keyrow"><input id="gemkey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(k?'Paste a new key to replace it':'Paste the key here')+'">'+(navigator.clipboard&&navigator.clipboard.readText?'<button class="btn" data-act="gemPaste">Paste</button>':'')+'</div></div>'+
+    '<div class="actions" style="margin:6px 10px"><button class="btn primary" data-act="gemSave">'+(k?'Test again':'Save and test')+'</button>'+(k?'<button class="btn" data-act="gemForget">Remove key</button>':'')+'</div><div id="gemmsg" class="p gemmsg" role="status" dir="auto"></div>'+
+    (k?'<div class="line"><label for="gemv">Voice</label><select id="gemv">'+vs.map(function(v){return '<option value="'+esc(v[0])+'"'+((o.voice||GEM_VOICE)===v[0]?' selected':'')+'>'+esc(v[1])+'</option>'}).join('')+'</select></div><div class="actions" style="margin:6px 10px"><button class="btn" data-act="gemHear">'+ic('speaker')+' Hear this voice</button></div>'+
+      '<div class="line"><label for="gemt">Read answers in this voice</label><input id="gemt" type="checkbox" '+(o.talk!==false?'checked':'')+' style="width:22px;height:22px;accent-color:var(--accent)"></div><div id="gempend"></div>':'')+
+    '<p class="p gemnote">On Google’s free plan, a Google employee may review what you say. Keep work secrets and payments out of it.</p><p class="p gemnote" dir="rtl">في الخطة المجانية، ممكن موظف من Google يراجع كلامك.</p>'+
+    '<p class="p">The key stays on this device only and is never synced, so add it once on each device.</p><button class="opt" data-act="sheetclose">Close</button>');
+  if(k)pendKeys().then(function(ks){var b=$('#gempend');if(b&&ks.length)b.innerHTML='<div class="line"><span>'+ks.length+(ks.length===1?' recording is':' recordings are')+' waiting to be written</span><button class="btn" data-act="gemPend">Write now</button></div>'});
+}
+function gemSay2(t){var m=$('#gemmsg');if(m)m.textContent=t}
+function gemBadKey(t){return /^sk-/.test(t)?'This is a Claude key. The Google key goes here, and the Claude key stays where it is.':/^(gh[pousr]_|github_pat_)/.test(t)?'This is the GitHub key. Copy the Gemini key, then try again.':!/^[A-Za-z0-9_.\-]{20,400}$/.test(t)?'What you copied isn’t a key. Copy the Gemini key again, then tap Paste.':''}
+function gemPaste(){
+  var i=$('#gemkey');if(!i)return;
+  navigator.clipboard.readText().then(function(t){t=String(t||'').trim();if(!t){gemSay2('Nothing is copied yet. Copy the Gemini key first.');return}var b=gemBadKey(t);if(b){gemSay2(b);return}i.value=t;gemSay2('Pasted. Now tap Save and test.')},function(){gemSay2('Press and hold in the box, then choose Paste.');i.focus()});
+}
+function gemSave(){
+  var i=$('#gemkey'),nw=((i&&i.value)||'').trim(),k=nw||gemKey();if(!k){gemSay2('Paste the Gemini key first.');return}
+  var bad=nw?gemBadKey(nw):'';if(bad){gemSay2(bad);return}
+  if(GEM.testing)return;GEM.testing=true;gemAC();GEM.tryKey=k;GEM.legacy=false;gemSay2('1 of 2: making the voice…');
+  var snd=null,heard='',e1=null,e2=null,store=function(){GEM.tryKey='';if(nw){try{localStorage.setItem('desk.gemkey',nw)}catch(e){gemSay2('This browser blocked saving the key.');throw {code:'store'}}}GEM.down=GEM.downT=0};
+  gemVoices().then(function(){return gemSound('أهلا. الصوت جاهز، and English works too.')}).then(function(b){snd=b},function(e){e1=e}).then(function(){
+    if(!snd)return;gemSay2('2 of 2: writing what is said…');return gemWrite(new Blob([snd],{type:'audio/wav'})).then(function(t){heard=t},function(e){e2=e});
+  }).then(function(){
+    GEM.testing=false;var e=e1||e2;
+    if(e&&(e.code==='bad_key'||e.code==='denied')&&nw){GEM.tryKey='';gemSay2(gemMsg(e.code)+', so I didn’t save it. A new key can need a minute: wait, then tap Save and test again.');return}
+    store();try{localStorage.removeItem('desk.gemhide')}catch(x){}
+    if(e1&&e1.code!=='sound')gemDown(e1,true);if(e2)gemDown(e2);
+    var m=!e?'Ready. Reading and writing both work, Arabic and English.':e1?'The key is saved, but the test didn’t finish: '+gemMsg(e1.code)+'. The app uses the phone’s own voice until it works.':'The key is saved and the voice works. Writing didn’t answer yet: '+gemMsg(e2.code)+'.';
+    renderAll();if(!$('#sheetbg').hidden&&$('#gemmsg'))gemSheet();gemSay2(m);if(snd)gemPlay(snd).catch(function(){});if(!e2&&!e1)pendRun();
+  }).catch(function(){GEM.testing=false;GEM.tryKey=''});
+}
+/* Egyptian voices that Google offers to this key */
+function gemVoices(){
+  return gemPost('voices?language_code=ar-EG&page_size=50',null,9000).then(function(j){
+    var l=(j.voices||[]).filter(function(v){return v&&v.id&&/^ar/i.test(v.language_code||v.languageCode||'')}).slice(0,24).map(function(v){return {id:String(v.id),n:String(v.display_name||v.displayName||v.id).slice(0,40),d:String(v.accent||v.gender||'').slice(0,30)}}),o=gemSet();
+    if(l.length)gemSet({list:l,voice:o.voice||l[0].id});
+  }).catch(function(e){if(e.code==='bad_key'||e.code==='denied')throw e});
+}
+function gemHear(){var s=$('#gemv');if(s)gemSet({voice:s.value});gemAC();gemSay2('Making the voice…');gemSound('أهلا، ده صوتي. And this is how I read English.').then(function(b){gemSay2('');return gemPlay(b)}).catch(function(e){gemSay2(gemMsg(e.code)+'.')})}
+function gemForget(){try{localStorage.removeItem('desk.gemkey');localStorage.removeItem('desk.gemset')}catch(e){}GEM.cache={};GEM.order=[];closeSheet();renderAll();toast('Gemini key removed from this device. The phone’s own voice is used again.')}
+document.addEventListener('change',function(e){var t=e.target;if(t&&t.id==='gemv')gemSet({voice:t.value});if(t&&t.id==='gemt')gemSet({talk:t.checked})});
 
 /* ============ V2: record a voice note, written as text and saved ============ */
 var VN={open:false,id:null,text:'',t0:0,tick:0,restart:false,space:'notes',saved:false};
@@ -4527,7 +4834,7 @@ function vnKeep(){/* the note is saved as you speak, so closing the app loses no
 }
 function vnListen(){
   VN.err='';VN.live='';VN.t0=Date.now();clearInterval(VN.tick);VN.tick=setInterval(function(){if(!VN.open){clearInterval(VN.tick);return}vnUpdate()},500);
-  micToggle('vnote',{keep:true,final:function(t){var ta=$('#vntext');if(!ta)return;t=t.trim();if(!t)return;ta.value=(ta.value.replace(/\s+$/,'')+(ta.value.trim()?' ':'')+t);ta.scrollTop=ta.scrollHeight;VN.live='';vnKeep();vnUpdate()},
+  micToggle('vnote',{keep:true,phase:function(p){VN.live={start:'Starting the microphone…',listen:'Listening. Arabic and English together.',write:'Writing…'}[p];vnUpdate()},failed:function(m){if(!VN.open)return;VN.err=m;vnUpdate()},final:function(t){var ta=$('#vntext');if(!ta)return;t=t.trim();if(!t)return;ta.value=(ta.value.replace(/\s+$/,'')+(ta.value.trim()?' ':'')+t);ta.scrollTop=ta.scrollHeight;VN.live=Mic.gem&&!Mic.stopping?'Listening. Arabic and English together.':'';vnKeep();vnUpdate()},
     live:function(t){VN.live=t;vnUpdate()},
     done:function(b){if(!VN.open)return;if(!VN.restart)mixFix(VN.id,'body',b);if(VN.restart){VN.restart=false;setTimeout(vnListen,250);return}vnUpdate()},
     blocked:function(why){if(VN.open)vnKeyboard(why)}});
@@ -4536,15 +4843,16 @@ function vnListen(){
 function vnKeyboard(why){
   VN.err=why?why+' Tap the round button and the keyboard opens.':KBTIP;vnUpdate();var t=$('#vntext');if(t)t.focus();
 }
-function vnClose(){VN.open=false;clearInterval(VN.tick);if(Mic.on)micStopNow();var el=$('#vn');el.hidden=true;el.innerHTML=''}
+function vnClose(){VN.open=false;clearInterval(VN.tick);if(Mic.gem)gemCancel();else if(Mic.on)micStopNow();var el=$('#vn');el.hidden=true;el.innerHTML=''}
 function vnSave(){
-  if(Mic.on){var sk=Mic.sink,d=sk&&sk.done;if(sk){sk.done=function(b){vnFinish();mixFix(VN.id,'body',b)};micStopNow();return}}
+  if(Mic.on){var sk=Mic.sink,d=sk&&sk.done;if(sk){sk.done=function(b){vnFinish();mixFix(VN.id,'body',b)};sk.failed=function(m){if(vnSync().trim())vnFinish();else vnClose();toast(m,9000)};micStopNow();return}}
   vnFinish();
 }
 function vnFinish(){
   if(!VN.open)return;var n=vnKeep();
   if(!n){toast('Nothing to save yet. Speak or type first.');vnUpdate();return}
   VN.open=false;vnClose();navTo('space',n.space);selectItem(n.id);
+  if(gemTalks()&&Prefs.voice)say((AR_RE.test(n.body)?'اتحفظت: ':'Saved: ')+readBack(n.body));
   toast('Voice note saved.',5000,Voice.sample?'Tidy text':'Listen',function(){if(Voice.sample)tidyNote(n.id);else toggleSpeak(n.body)});
 }
 function vnCancel(){
@@ -4872,7 +5180,7 @@ function stFeed(text,final){
   if(final&&s.slice(cut).trim()){parts.push(s.slice(cut).trim());cut=s.length}
   ST.sent+=cut;parts=parts.filter(function(p){return /[\p{L}\p{N}]/u.test(p)});
   /* the first sentence starts at once; what follows is joined while it is being read, so there are no gaps between sentences */
-  if(Speech.t)parts.forEach(stSpeak);else{if(parts.length)ST.buf=(ST.buf?ST.buf+' ':'')+parts.join(' ');if(final||ST.left<=0||ST.buf.length>360)stFlush()}
+  if(Speech.t)parts.forEach(stSpeak);else{if(parts.length)ST.buf=(ST.buf?ST.buf+' ':'')+parts.join(' ');if(final||ST.left<=(gemTalks()?1:0)||ST.buf.length>360)stFlush()}
   if(final){ST.ended=true;stCheck()}
 }
 function stFlush(){if(!ST.on||!ST.buf)return;var b=ST.buf;ST.buf='';stSpeak(b)}
@@ -4881,6 +5189,7 @@ function stSpeak(p){
   var me=ST,over=false;function fin(){if(over)return;over=true;me.left--;if(ST===me)stCheck()}
   if(me.n++===0&&VC.open){VC.state='speaking';VC.hint='';vcUpdate()}
   if(Speech.t&&typeof Speech.t.add==='function'){me.left++;Speech.t.add([{text:p.slice(0,1900),voice:Prefs.rvoice}]).then(fin,fin);return}
+  if(gemTalks()){stGem(me,p,function(){me.left--;if(ST===me){stFlush();stCheck()}},function(t,r){fbSay(t).then(r,r)});return}
   if(!window.speechSynthesis){return}
   audioMode('playback');sayPieces(p).forEach(function(pc){me.left++;var over2=false,f=function(){if(over2)return;over2=true;me.left--;if(ST===me){stFlush();stCheck()}};var u=mkUtter(pc);u.onend=f;u.onerror=f;window.speechSynthesis.speak(u)});
 }
