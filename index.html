@@ -774,6 +774,7 @@ button.dtx{width:100%;text-align:left;color:inherit;font:inherit;font-size:16px;
 .selread svg{width:18px;height:18px}
 .selread{touch-action:manipulation}
 .vnbox{box-sizing:border-box;width:100%}#vntext,.vnact,.vnlive{box-sizing:border-box;width:100%}.remact{align-items:flex-start}
+label.chk{flex:initial;width:auto;height:auto;border-radius:0;margin-top:0;background:none}
 </style>
 </head>
 <body>
@@ -2248,7 +2249,7 @@ function renderHomeBody(){
   el.innerHTML=q?homeResults(q):homeDefault();
   if(!q)hwMount();
 }
-function homeKeep(){var i=$('#tqa'),v=i?i.value:'',f=i&&document.activeElement===i;renderHomeBody();var j=$('#tqa');if(j&&v){j.value=v;if(f)j.focus()}}
+function homeKeep(){var i=$('#tqa'),v=i?i.value:'',f=i&&document.activeElement===i;renderHomeBody();var j=$('#tqa');if(j){if(v)j.value=v;if(f)j.focus({preventScroll:true})}}
 function homeDefault(){
   var f=Prefs.hfilter,all=notesAll().filter(function(n){return !n.trashed&&!n.archived});
   var ns=all.filter(function(n){return f==='all'||(f==='notes'&&n.space==='notes')||(f==='ideas'&&n.space==='ideas')||(f==='pinned'&&n.pinned)}).sort(function(a,b){return (b.pinned?1:0)-(a.pinned?1:0)||b.updated-a.updated}).slice(0,8);
@@ -3516,7 +3517,7 @@ function renderRemForm(r){
     (draft?'<div class="actions"><button class="btn primary" data-act="remSave">Add reminder</button><button class="btn" data-act="remDiscard">Discard</button></div>':'')+
     '</div></div>';
   var f=function(k){return detEl.querySelector('[data-r="'+k+'"]')};
-  f('title').value=r.title||'';f('person').value=r.person||'';f('date').value=r.date||'';f('time').value=r.time||'';f('notes').value=r.notes||'';f('rep').value=r.rep||'';
+  f('title').value=r.title||'';f('person').value=r.person||'';f('date').value=r.date||'';f('time').value=r.time||'';f('notes').value=r.notes||'';f('rep').value=r.rep||'';syncDates();
   remStatusUpdate(r);
   if(draft&&!r.title)f('title').focus();
 }
@@ -4202,14 +4203,14 @@ function taskQuick(text){
   if(w&&w.hasTime&&w.date){t=null;quickReminder(w,text);return}
   t=taskAdd({title:(w&&w.title)||text,due:(w&&w.date)||''});
   var i=$('#tqa');if(i)i.value='';toast('Task added'+(t.due?' for '+taskDueLabel(t):'')+'.',5000,'Undo',function(){Store.remove(t.id);renderAll()});
-  if(isTaskNav())renderItems();renderSide();
+  if(isTaskNav())renderItems();else if(isHomeNav())homeKeep();renderSide();renderTabs();
 }
 function quickReminder(w,text){
   var r={id:newId('m'),type:'reminder',title:w.title||text,person:'',date:w.date,time:w.time||'09:00',notes:'',rep:w.rep||'',done:false,doneAt:0,created:Date.now(),updated:Date.now()};
   if(remDue(r)<Date.now()&&!r.rep){var d=new Date(pd(r.date)+DAY);r.date=fmtKey(d.getTime())}
   items.set(r.id,r);Store.put(r);['#rqa','#tqa'].forEach(function(s){var i=$(s);if(i)i.value=''});
   toast('Reminder: '+remWhen(r)+(r.rep?', '+repName(r.rep).toLowerCase():'')+'.',8000,'Undo',function(){Store.remove(r.id);S.sel=null;renderAll()});
-  reply('Reminder added.');refresh(false);if(isRemNav()){renderList(true);selectItem(r.id)}
+  reply('Reminder added.');refresh(false);if(isHomeNav())homeKeep();if(isRemNav()){renderList(true);selectItem(r.id)}
   return r;
 }
 function taskDone(id,offer){
