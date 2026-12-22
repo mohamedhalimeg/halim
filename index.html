@@ -775,15 +775,18 @@ button.dtx{width:100%;text-align:left;color:inherit;font:inherit;font-size:16px;
 .selread{touch-action:manipulation}
 .vnbox{box-sizing:border-box;width:100%}#vntext,.vnact,.vnlive{box-sizing:border-box;width:100%}.remact{align-items:flex-start}
 label.chk{flex:initial;width:auto;height:auto;border-radius:0;margin-top:0;background:none}
-.rowx{position:relative}.rowx .row{padding-inline-end:52px}.rowx .rshare{position:absolute;right:8px;bottom:8px;width:38px;height:38px;color:var(--ink-2)}
+.rowx{position:relative}.rowx .rshare{position:absolute;right:8px;top:50%;margin-top:-19px;width:38px;height:38px;color:var(--ink-2)}
 .rowx .row{padding-right:52px}.rowx .rshare svg,.hcx .rshare svg{width:18px;height:18px}
-.rowx .row .r1{margin-right:-38px}
 .hcx{position:relative;display:flex;min-width:0}.hcx .hcard{flex:1;min-width:0;width:100%}.hcx .rshare{position:absolute;right:6px;bottom:6px;width:38px;height:38px;color:var(--ink-2)}
 .hcx .hcard{padding-bottom:44px}.hcards.list .hcx .hcard{padding-bottom:12px;padding-right:54px}.hcards.list .hcx .rshare{top:50%;bottom:auto;margin-top:-19px}.hcards.list .hcard .pin{top:8px}
 .btn.wa{background:#1f7a4d;color:#fff;grid-column:1 / -1;display:flex;align-items:center;justify-content:center;gap:9px;padding:13px 16px;font-size:16px}
 .shgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 10px}.shgrid .btn{text-align:center}
 .edrow{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);flex:none}
 .edrow .btn{min-width:92px;min-height:42px;text-align:center;flex:none}.edrow .edst{flex:1;min-width:0;text-align:center;font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.keycard{margin:4px 0 14px;padding:14px 16px;border-radius:14px;background:#fff4d6;color:#4a3600;border:1px solid #f0d38a;font-size:14px;line-height:1.45;text-align:start}.keycard b{display:block;font-size:16px;margin-bottom:2px}.keycard button{display:block;width:100%;margin-top:10px;padding:12px 14px;border-radius:12px;background:#4a3600;color:#fff;font-weight:700;font-size:16px;text-align:center}
+.fld>label{font-size:13px;color:var(--ink-2);font-weight:600}.keysteps{margin:0 10px 4px;padding-inline-start:20px;font-size:14px;line-height:1.55;color:var(--ink-2)}.keyrow{display:flex;gap:8px;align-items:center}.keyrow input{flex:1;min-width:0}.keyrow .btn{flex:none;min-height:42px}
+@media (max-width:460px){.bar{gap:2px;padding-left:8px;padding-right:8px}.bar .ibtn{width:36px;height:42px}.bar .seg button{padding:5px 9px}}
+@media (max-width:359px){.bar .seg+.sp~[data-act="noteShare"]{display:none}}
 </style>
 </head>
 <body>
@@ -1398,6 +1401,7 @@ function sideHTML(){
   h+=nav('space:tasks','check','Tasks',taskOpen().length,navOn('space','tasks'),tb?'<span class="due" title="Overdue or due today">'+tb+'</span>':'');
   h+=nav('space:reader','reader','Reader',readerDocs().length,navOn('space','reader'));
   h+=nav('space:ask','ask','Ask Assistant','',navOn('space','ask'),'');
+  if(standalone()&&!apiKey())h+='<button class="nav" data-act="keyNav">'+ic('spark')+'<span class="lbl">Add API key</span></button>';
   h+='<button class="nav" data-act="settings">'+ic('gear')+'<span class="lbl">Settings</span></button>';
   h+='<div class="side-h">Tags</div>';
   var tree=tagTree(ns);
@@ -1944,7 +1948,7 @@ function noteMenu(){
   openSheet(h);
 }
 function settingsSheet(){
-  var h='<h3>Settings</h3><div class="side-h" style="color:var(--ink-3)">Theme</div><div class="skinpick" role="radiogroup" aria-label="Theme">'+SKINS.map(function(k){return '<button class="skinopt'+(Prefs.skin===k.id?' on':'')+'" role="radio" aria-checked="'+(Prefs.skin===k.id)+'" data-act="skin" data-arg="'+k.id+'"><span class="sw">'+k.sw.map(function(c){return '<i style="background:'+c+'"></i>'}).join('')+'</span><span><b>'+esc(k.name)+'</b><small>'+esc(k.note)+'</small></span></button>'}).join('')+'</div>';
+  var h='<h3>Settings</h3>'+(keyCard()?'<div style="margin:0 10px">'+keyCard()+'</div>':'')+'<div class="side-h" style="color:var(--ink-3)">Theme</div><div class="skinpick" role="radiogroup" aria-label="Theme">'+SKINS.map(function(k){return '<button class="skinopt'+(Prefs.skin===k.id?' on':'')+'" role="radio" aria-checked="'+(Prefs.skin===k.id)+'" data-act="skin" data-arg="'+k.id+'"><span class="sw">'+k.sw.map(function(c){return '<i style="background:'+c+'"></i>'}).join('')+'</span><span><b>'+esc(k.name)+'</b><small>'+esc(k.note)+'</small></span></button>'}).join('')+'</div>';
   if(Prefs.skin==='graphite')h+='<div class="line"><span>Appearance</span><div class="seg">'+['auto','light','dark'].map(function(t){return '<button data-act="theme" data-arg="'+t+'" class="'+(Prefs.theme===t?'on':'')+'">'+{auto:'Auto',light:'Light',dark:'Dark'}[t]+'</button>'}).join('')+'</div></div>';
   else h+='<p class="p">'+(Prefs.skin==='blueprint'?'Blueprint is always dark.':'Najd is always light.')+' Switch to Graphite Red to choose Auto, Light or Dark.</p>';
   h+='<div class="line"><label for="pv1">Voice replies</label><input id="pv1" type="checkbox" data-pref="voice" '+(Prefs.voice?'checked':'')+' style="width:22px;height:22px;accent-color:var(--accent)"></div>';
@@ -2217,6 +2221,7 @@ function vcEnd(){
 /* ============ Home: search and AI ============ */
 var LIVE_URL='https://claude.ai/artifact/FumYJcFjTKSVcanqggwvjy';
 function outside(){return !(window.claude&&window.claude.use)}
+function keyCard(){return standalone()&&!apiKey()?'<div class="keycard" role="note"><b>Turn on AI and voice on this device</b>Paste your Claude API key once. Each device needs its own.<button data-act="apiSheet">Add API key</button></div>':''}
 function outsideNote(){
   if(standalone()){
     if(apiKey())return '';
@@ -2229,7 +2234,7 @@ function outsideNote(){
   return '<div class="outnote" role="note"><b>This is a copy outside Claude.</b> Voice chat, AI answers and account sync are switched off here, and anything you add stays on this device only. Open the live version to use them.<br><a href="'+LIVE_URL+'" target="_blank" rel="noopener">Open in Claude</a><button data-act="copyLive">Copy link</button></div>';
 }
 function needClaude(msg){
-  if(standalone()&&!apiKey()){toast('Add your Claude API key to use AI and Voice chat.',8000,'Settings',apiSheet);return}
+  if(standalone()&&!apiKey()){closeDrawer();apiSheet();return}
   if(outside())toast('You’re in a copy outside Claude, so this can’t work here. Open the live version.',8000,'Open',function(){openExternal(LIVE_URL)});
   else toast('Claude isn’t connected to this view yet, so I can’t answer. Tap Check to see why.',9000,'Check',voiceCheckSheet);
 }
@@ -2389,7 +2394,7 @@ function renderAsk(){
   var can=!!Voice.sample;
   detEl.innerHTML=
     '<div class="bar"><button class="ibtn back" data-act="nav" data-arg="space:home" aria-label="Back to Home">'+ic('back')+'</button><div class="ttl">Ask Assistant</div><span class="sp"></span>'+
-    '<button class="ibtn" data-act="vcOpen" aria-label="Start a voice chat"'+(can?'':' disabled')+'>'+ic('wave')+'</button>'+
+    '<button class="ibtn" data-act="vcOpen" aria-label="Start a voice chat"'+(can||keyCard()?'':' disabled')+'>'+ic('wave')+'</button>'+
     '<button class="ibtn" id="askclear" data-act="askClear" aria-label="Clear the conversation"'+(S.ask.length?'':' hidden')+'>'+ic('trash')+'</button>'+
     '<button class="ibtn'+(Prefs.voice?' on':'')+'" data-act="toggleVoice" aria-label="'+(Prefs.voice?'Turn voice replies off':'Turn voice replies on')+'" aria-pressed="'+Prefs.voice+'">'+ic('speaker')+'</button></div>'+
     '<div class="scroll" id="chatscroll"><div class="doc"><div id="askhero"></div><div class="chat" id="chat"></div></div></div>'+
@@ -2404,7 +2409,7 @@ function drawChat(){
   var hero=$('#askhero'),can=!!Voice.sample,busy=!!Ask.ctl;
   if(hero){
     hero.innerHTML=S.ask.length?'':'<div style="display:flex;justify-content:center;margin:10px 0 16px;--sz:150px">'+aiOrbHTML().replace('class="aiorb"','class="aiorb'+(busy?' busy':'')+'"')+'</div><div class="hello"><h2>Hello! I’m Halim’s Assistant</h2><p>How can I help you today?</p>'+
-      (can?'<p class="hint">I can find anything in your notes, tasks, reminders and payments, and add new ones for you. Attach an image, a document or a note and ask me to summarize it.</p>':'<p class="hint">Asking isn’t available in this view. Open Halim’s Assistant inside Claude to use it.</p>')+'</div>'+
+      (can?'<p class="hint">I can find anything in your notes, tasks, reminders and payments, and add new ones for you. Attach an image, a document or a note and ask me to summarize it.</p>':keyCard()||'<p class="hint">Asking isn’t available in this view. Open Halim’s Assistant inside Claude to use it.</p>')+'</div>'+
       '<div class="sugg" style="justify-content:center">'+['عندي ايه النهارده؟','ضيف تاسك: ابعت التقرير بكرة','فكرني اكلم احمد بكرة الساعة ٣ العصر','What is due in the next 30 days?','Summarize my notes from this week'].map(function(q){return '<button data-act="askSug" data-arg="'+esc(q)+'">'+esc(q)+'</button>'}).join('')+'</div>';
   }
   c.innerHTML=S.ask.map(function(m,i){
@@ -3262,10 +3267,16 @@ function directOn(){
 }
 function apiSheet(){
   var k=apiKey(),m=apiModels();
-  openSheet('<h3>Claude connection</h3><p class="p">This edition talks to Claude with your own API key. The key stays on this device and is sent only to api.anthropic.com. Create one at console.anthropic.com, and set a monthly spending limit there.</p>'+
-    '<label class="fld" style="margin:6px 10px"><span>API key</span><input id="apikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…" value="'+esc(k)+'"></label>'+
-    '<div class="two" style="margin:6px 10px"><label class="fld"><span>Model for quick answers</span><input id="apimq" autocapitalize="off" spellcheck="false" value="'+esc(m.quick)+'"></label><label class="fld"><span>Model for longer work</span><input id="apimd" autocapitalize="off" spellcheck="false" value="'+esc(m.def)+'"></label></div>'+
+  openSheet('<h3>Claude connection</h3><p class="p">The key stays on this device and is sent only to Claude. It is never synced, so each device needs its own.</p>'+(k?'':'<ol class="keysteps"><li>Open console.anthropic.com on this device and sign in.</li><li>API keys, create a key, copy it.</li><li>Come back here, tap Paste, then Save and test.</li></ol>')+
+    '<div class="fld" style="margin:6px 10px"><label for="apikey">API key</label><div class="keyrow"><input id="apikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…" value="'+esc(k)+'">'+(navigator.clipboard&&navigator.clipboard.readText?'<button class="btn" data-act="keyPaste">Paste</button>':'')+'</div></div>'+
+    '<details style="margin:6px 10px"><summary class="hint" style="cursor:pointer;padding:6px 0">Advanced: model names</summary><div class="two"><label class="fld"><span>Model for quick answers</span><input id="apimq" autocapitalize="off" spellcheck="false" value="'+esc(m.quick)+'"></label><label class="fld"><span>Model for longer work</span><input id="apimd" autocapitalize="off" spellcheck="false" value="'+esc(m.def)+'"></label></div></details>'+
     '<div class="actions" style="margin:6px 10px"><button class="btn primary" data-act="apiSave">Save and test</button>'+(k?'<button class="btn" data-act="apiForget">Remove key</button>':'')+'</div><div id="apimsg" class="p" role="status"></div><button class="opt" data-act="sheetclose">Close</button>');
+}
+function keyPaste(){
+  var i=$('#apikey'),msg=$('#apimsg');if(!i)return;
+  navigator.clipboard.readText().then(function(t){t=String(t||'').trim();if(!t){if(msg)msg.textContent='Nothing is copied yet. Copy the key first.';return}
+    if(!/^sk-ant-\S+$/.test(t)){if(msg)msg.textContent='What you copied isn’t a Claude API key. Copy the key again, then tap Paste.';return}
+    i.value=t;if(msg)msg.textContent='Pasted. Now tap Save and test.'},function(){if(msg)msg.textContent='Press and hold in the box, then choose Paste.';i.focus()});
 }
 function apiSave(){
   var k=($('#apikey')||{}).value||'',mq=(($('#apimq')||{}).value||'').trim(),md=(($('#apimd')||{}).value||'').trim(),msg=$('#apimsg');
@@ -3853,6 +3864,8 @@ document.addEventListener('click',function(e){
     case 'actUndo':{var uo=arg.split('|'),um=S.ask[+uo[0]],ua=um&&um.acts&&um.acts[+uo[1]];if(ua&&ua.undo){ua.undo();ua.undone=true;drawChat();refresh(false);toast('Undone.')}break}
     case 'voiceCheck':voiceCheckSheet();break;
     case 'apiSheet':apiSheet();break;
+    case 'keyNav':closeDrawer();apiSheet();break;
+    case 'keyPaste':keyPaste();break;
     case 'apiSave':apiSave();break;
     case 'apiForget':apiForget();break;
     case 'restoreGo':restoreGo();break;
