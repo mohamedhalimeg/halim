@@ -775,6 +775,15 @@ button.dtx{width:100%;text-align:left;color:inherit;font:inherit;font-size:16px;
 .selread{touch-action:manipulation}
 .vnbox{box-sizing:border-box;width:100%}#vntext,.vnact,.vnlive{box-sizing:border-box;width:100%}.remact{align-items:flex-start}
 label.chk{flex:initial;width:auto;height:auto;border-radius:0;margin-top:0;background:none}
+.rowx{position:relative}.rowx .row{padding-inline-end:52px}.rowx .rshare{position:absolute;right:8px;bottom:8px;width:38px;height:38px;color:var(--ink-2)}
+.rowx .row{padding-right:52px}.rowx .rshare svg,.hcx .rshare svg{width:18px;height:18px}
+.rowx .row .r1{margin-right:-38px}
+.hcx{position:relative;display:flex;min-width:0}.hcx .hcard{flex:1;min-width:0;width:100%}.hcx .rshare{position:absolute;right:6px;bottom:6px;width:38px;height:38px;color:var(--ink-2)}
+.hcx .hcard{padding-bottom:44px}.hcards.list .hcx .hcard{padding-bottom:12px;padding-right:54px}.hcards.list .hcx .rshare{top:50%;bottom:auto;margin-top:-19px}.hcards.list .hcard .pin{top:8px}
+.btn.wa{background:#1f7a4d;color:#fff;grid-column:1 / -1;display:flex;align-items:center;justify-content:center;gap:9px;padding:13px 16px;font-size:16px}
+.shgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 10px}.shgrid .btn{text-align:center}
+.edrow{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line);flex:none}
+.edrow .btn{min-width:92px;min-height:42px;text-align:center;flex:none}.edrow .edst{flex:1;min-width:0;text-align:center;font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -1483,8 +1492,8 @@ function notesListHTML(){
   var more=a.length>(S.lim||120)?a.length-(S.lim||120):0;if(more)a=a.slice(0,S.lim||120);
   return a.map(function(n){
     var tc=taskCounts(n.body),tg=(tc.total?(tc.done===tc.total?'All '+tc.total+' done':tc.done+' of '+tc.total+' done')+'  ':'')+tagsOf(n).slice(0,4).map(function(t){return '#'+esc(t)}).join('  ');
-    return '<button class="row'+(S.sel===n.id?' on':'')+'" data-act="select" data-arg="'+esc(n.id)+'"><div class="r1"><span class="t" dir="auto">'+esc(noteTitle(n))+'</span>'+(n.pinned?'<svg class="ic pin" viewBox="0 0 24 24" aria-label="Pinned">'+ICONS.pin+'</svg>':'')+'<span class="d">'+stampLabel(n.updated)+'</span></div>'+
-      (noteSnippet(n)?'<div class="r2" dir="auto">'+esc(noteSnippet(n))+'</div>':'')+(tg?'<div class="r3">'+tg+'</div>':'')+'</button>';
+    return '<div class="rowx"><button class="row'+(S.sel===n.id?' on':'')+'" data-act="select" data-arg="'+esc(n.id)+'"><div class="r1"><span class="t" dir="auto">'+esc(noteTitle(n))+'</span>'+(n.pinned?'<svg class="ic pin" viewBox="0 0 24 24" aria-label="Pinned">'+ICONS.pin+'</svg>':'')+'<span class="d">'+stampLabel(n.updated)+'</span></div>'+
+      (noteSnippet(n)?'<div class="r2" dir="auto">'+esc(noteSnippet(n))+'</div>':'')+(tg?'<div class="r3">'+tg+'</div>':'')+'</button>'+(n.trashed?'':shareBtn(n))+'</div>';
   }).join('')+(more?'<button class="opt morebtn" data-act="moreNotes">Show '+Math.min(more,120)+' more of '+more+'</button>':'');
 }
 function planHTML(){
@@ -1563,7 +1572,7 @@ function overviewInner(compact){
 
 /* ----- detail pane ----- */
 function renderDetail(){
-  Ed.id=null;
+  Ed.id=null;if(Snap.id&&(S.sel!==Snap.id||!items.has(Snap.id)))Snap={id:null,isNew:false,d:null};
   if(isAskNav()){renderAsk();return}
   if(isHomeNav()){renderHome();return}
   if(isTaskNav()){
@@ -1602,7 +1611,7 @@ function schedRefresh(){clearTimeout(rafP);rafP=setTimeout(function(){refresh(fa
 function refresh(remote){
   if(remote)checkReminders();
   if(Ed.id&&!items.has(Ed.id)){S.sel=null;renderDetail()}
-  if(isDesktop()&&isNotesNav()&&!S.sel&&!Ed.id){var v1=visibleNotes();if(v1.length){S.sel=v1[0].id;renderDetail()}}
+  if(isDesktop()&&isNotesNav()&&!S.sel&&!Ed.id&&!S.shut){var v1=visibleNotes();if(v1.length){S.sel=v1[0].id;renderDetail()}}
   renderSide();renderTabs();
   if(!isSolo())renderItems();
   if(isHomeNav()&&!detEl.contains(document.activeElement)){if($('#hbody'))homeKeep();else renderHome()}
@@ -1632,14 +1641,15 @@ function refresh(remote){
 
 /* ----- note editor ----- */
 function renderEditor(n){
-  var ro=!!n.trashed;
+  var ro=!!n.trashed;if(!ro)edSnap(n);
   detEl.innerHTML=
     '<div class="bar"><button class="ibtn back" data-act="back" aria-label="Back to list">'+ic('back')+'</button>'+
     '<div class="seg"><button data-act="mode" data-arg="write" class="'+(S.mode==='write'?'on':'')+'">Write</button><button data-act="mode" data-arg="read" class="'+(S.mode==='read'?'on':'')+'">Read</button></div><span class="sp"></span>'+
     (ro?'':micBtn('note'))+
     '<button class="ibtn'+(Speech.on?' on':'')+'" data-act="listen" data-speak aria-label="Read aloud">'+ic(Speech.on?'stop':'speaker')+'</button>'+
+    (ro?'':'<button class="ibtn" data-act="noteShare" data-arg="'+esc(n.id)+'" aria-label="Share this note">'+ic('share')+'</button>')+
     (ro?'':'<button class="ibtn'+(n.pinned?' on':'')+'" data-act="pin" aria-label="'+(n.pinned?'Unpin':'Pin')+'">'+ic('pin')+'</button>')+
-    '<button class="ibtn" data-act="noteMenu" aria-label="More actions">'+ic('more')+'</button></div>'+
+    '<button class="ibtn" data-act="noteMenu" aria-label="More actions">'+ic('more')+'</button></div>'+(ro?'':edRow())+
     (ro?'<div class="banner"><span>This note is in the Trash.</span><button data-act="restore">Restore</button><button data-act="purge" style="color:var(--bad)">Delete forever</button></div>':'')+
     '<div class="scroll"><div class="doc"><textarea id="title" class="title" rows="1" dir="auto" placeholder="Title" aria-label="Title"'+(ro?' readonly':'')+'></textarea><div class="meta" id="meta"></div>'+
     '<div class="ed-wrap"'+(S.mode==='read'?' hidden':'')+'><div id="bd" class="bd" dir="auto" aria-hidden="true"></div><textarea id="body" class="ta" dir="auto" aria-label="Note text" spellcheck="true'+'"'+(ro?' readonly':'')+'></textarea><div class="tkl" id="tkl"></div></div>'+
@@ -1684,7 +1694,7 @@ function updateMeta(n){
     '<span>'+words+' word'+(words===1?'':'s')+'</span><span>Edited '+esc(stampLabel(n.updated))+'</span>'+(n.space==='ideas'?'<span>Idea</span>':'');
 }
 function renderRead(n){var r=$('#read');if(!r)return;r.innerHTML=(n.body||'').trim()?md(n.body):'<p class="hint">Nothing written yet.</p>'}
-function commitNote(n){draftIds.delete(n.id);Store.put(n);Ed.stamp=n.updated}
+function commitNote(n){draftIds.delete(n.id);Store.put(n);Ed.stamp=n.updated;edMark()}
 function onBodyInput(){
   var n=items.get(Ed.id);if(!n||n.trashed)return;var ta=$('#body');
   n.body=ta.value;commitNote(n);$('#bd').innerHTML=hl(ta.value);autosize();updateMeta(n);schedRefresh();
@@ -1731,11 +1741,12 @@ function listEnter(ev){
 
 /* ----- payment form ----- */
 function renderPayForm(p){
+  edSnap(p);
   var draft=draftIds.has(p.id);
   Ed.id=p.id;Ed.stamp=p.updated;Ed.preset=presetOf(p.repeat);
   var custom=/^custom/.test(Ed.preset);
   detEl.innerHTML=
-    '<div class="bar"><button class="ibtn back" data-act="back" aria-label="Back to list">'+ic('back')+'</button><button class="btn deskonly" data-act="overview" style="padding:6px 12px">Overview</button><div class="ttl">'+(draft?'New payment':'Payment')+'</div><span class="sp"></span>'+(draft?'':speakBtn('itemSpeak',p.id)+'<button class="ibtn" data-act="payDelete" aria-label="Delete payment">'+ic('trash')+'</button>')+'</div>'+
+    '<div class="bar"><button class="ibtn back" data-act="back" aria-label="Back to list">'+ic('back')+'</button><button class="btn deskonly" data-act="overview" style="padding:6px 12px">Overview</button><div class="ttl">'+(draft?'New payment':'Payment')+'</div><span class="sp"></span>'+(draft?'':speakBtn('itemSpeak',p.id)+'<button class="ibtn" data-act="payDelete" aria-label="Delete payment">'+ic('trash')+'</button>')+'</div>'+edRow()+
     '<div class="scroll"><div class="doc form">'+
     '<label class="fld"><span>Name</span><input data-f="name" dir="auto" placeholder="Rent, insurance, software subscription" autocomplete="off"></label>'+
     '<div class="two"><label class="fld"><span>Amount</span><input data-f="amount" inputmode="decimal" placeholder="0" autocomplete="off"></label><label class="fld"><span>Currency</span><select data-f="currency">'+CURRENCIES.map(function(c){return '<option>'+c+'</option>'}).join('')+'</select></label></div>'+
@@ -1794,7 +1805,7 @@ function payField(e){
     if(custom){$('#nlab').textContent='Every how many '+(el.value==='customMonths'?'months':'days')+'?';detEl.querySelector('[data-f="n"]').value=p.repeat.n}
   }
   else if(k==='n'){var v=parseInt(el.value,10);if(!(v>0))return;p.repeat={unit:p.repeat.unit==='month'?'month':'day',n:v}}
-  Store.put(p);Ed.stamp=p.updated;updatePreview(p);schedRefresh();
+  Store.put(p);Ed.stamp=p.updated;updatePreview(p);edMark();schedRefresh();
 }
 function toggleNoticed(arg,offerUndo){
   var i=arg.indexOf('|'),id=arg.slice(0,i),key=arg.slice(i+1),p=items.get(id);if(!p)return;
@@ -1812,17 +1823,85 @@ function togglePaid(arg,offerUndo){
   if(isPayNav()&&!S.sel)renderDetail();
 }
 
+/* ============ Save and Cancel ============ */
+/* what the open item looked like when it was opened; Cancel goes back to it. Typing is still kept as you go */
+var Snap={id:null,isNew:false,d:null};
+var EDF={note:['title','body'],task:['title','due','list','notes','prio'],reminder:['title','person','notes','rep','date','time','repDay'],payment:['name','amount','currency','category','notes','active','start','end','noticeDays','repeat']};
+var EDN={note:'note',task:'task',reminder:'reminder',payment:'payment'};
+function edPick(n){var o={};(EDF[n.type]||[]).forEach(function(k){if(n[k]!==undefined)o[k]=JSON.parse(JSON.stringify(n[k]))});return o}
+function edPut(n,d){(EDF[n.type]||[]).forEach(function(k){if(d[k]===undefined)delete n[k];else n[k]=JSON.parse(JSON.stringify(d[k]))})}
+function edSnap(n){if(Snap.id===n.id&&!(Snap.isNew&&n.type!=='note'&&!draftIds.has(n.id)))return;Snap={id:n.id,isNew:draftIds.has(n.id),d:edPick(n)}}
+function edDirty(){var n=Snap.id&&items.get(Snap.id);return !!n&&JSON.stringify(edPick(n))!==JSON.stringify(Snap.d)}
+function edText(n){return EDF[n.type].some(function(k){return ['title','body','notes','person','name','list'].indexOf(k)>=0&&String(n[k]||'').trim()&&String(n[k])!==String(Snap.d[k]||'')})}
+function edRebase(id,ks){var n=items.get(id);if(Snap.id!==id||!n)return;ks.forEach(function(k){if(n[k]===undefined)delete Snap.d[k];else Snap.d[k]=n[k]})}
+function edRow(){return '<div class="edrow"><button class="btn" data-act="edCancel">Cancel</button><span class="edst" id="edst" role="status">'+edState()+'</span><button class="btn primary" data-act="edSave">Save</button></div>'}
+function edState(){return Snap.id&&!draftIds.has(Snap.id)&&edDirty()?'Kept as you type':''}
+function edMark(){var e=$('#edst');if(e){var t=edState();if(e.textContent!==t)e.textContent=t}}
+function edClose(){
+  clearTimeout(rafP);var a=document.activeElement;if(a&&a.blur&&detEl.contains(a))a.blur();
+  stopNoteSpeech();closeSheet();Snap={id:null,isNew:false,d:null};S.sel=null;S.shut=true;S.pane='list';renderAll();
+}
+function edSave(){
+  var n=S.sel&&items.get(S.sel);if(!n||!EDF[n.type])return;
+  if(Mic.on&&Mic.sink){var sk=Mic.sink,d0=sk.done;sk.done=function(b,t){if(d0)d0(b,t);edSave()};micStopNow();return}
+  if(n.type==='note'){
+    if(draftIds.has(n.id)&&!(n.title||'').trim()&&!(n.body||'').trim()){draftIds.delete(n.id);items.delete(n.id);edClose();toast('Nothing was written, so nothing was saved.');return}
+    if(draftIds.has(n.id))commitNote(n);
+  }else{
+    var ask=function(msg,sel){toast(msg);var f=detEl.querySelector(sel);if(f)f.focus()};
+    if(n.type==='payment'){
+      if(draftIds.has(n.id)){var pb=detEl.querySelector('[data-act="paySave"]');if(pb)pb.click();if(!draftIds.has(n.id)){edClose();ghSchedule(200)}return}
+      if(!String(n.name||'').trim())return ask('Give the payment a name first.','[data-f="name"]');
+      if(!(Number(n.amount)>0))return ask('Enter an amount greater than zero.','[data-f="amount"]');
+    }else if(n.type==='reminder'){
+      if(draftIds.has(n.id)){remSave();if(!draftIds.has(n.id)){edClose();ghSchedule(200)}return}
+      if(!String(n.title||'').trim()&&!String(n.person||'').trim())return ask('Add a subject or a person first.','[data-r="title"]');
+    }else if(!String(n.title||'').trim())return ask('Write what needs doing first.','[data-t="title"]');
+  }
+  var id=n.id;if(Store.timers.has(id)){clearTimeout(Store.timers.get(id));Store.timers.delete(id);Store.flush(id)}
+  edClose();ghSchedule(200);toast('Saved ✓',3200);
+}
+function edCancel(){
+  var n=S.sel&&items.get(S.sel);if(!n||!EDF[n.type])return;
+  if(Mic.on||Mic.sink){Mic.sink={final:function(){},done:function(){}};micStopNow()}
+  var fresh=Snap.isNew,lose=Snap.id===n.id&&edDirty();
+  if(!lose||(fresh&&!edText(n))){edCancelDo();return}
+  openSheet('<h3>'+(fresh?'Discard this new '+EDN[n.type]+'?':'Discard your changes?')+'</h3><p class="p">'+(fresh?'What you wrote will not be kept.':'The '+EDN[n.type]+' goes back to how it was when you opened it.')+'</p><button class="opt danger" data-act="edCancelDo">'+(fresh?'Discard':'Discard changes')+'</button><button class="opt" data-act="sheetclose">Keep editing</button>');
+}
+function edCancelDo(){
+  var n=S.sel&&items.get(S.sel);if(!n||Snap.id!==n.id){closeSheet();return}
+  var id=n.id,kind=EDN[n.type],copy=JSON.parse(JSON.stringify(n)),mine=edPick(n),lose=edDirty(),nw=Snap.isNew,had=edText(n);
+  if(nw){
+    if(draftIds.has(id)){draftIds.delete(id);items.delete(id)}else Store.remove(id);
+    edClose();ghSchedule(200);
+    if(had)toast('New '+kind+' discarded.',7000,'Undo',function(){delete0(copy)});
+    return;
+  }
+  if(lose){edPut(n,Snap.d);tagCache.delete(id);Store.put(n)}
+  edClose();
+  if(lose){ghSchedule(900);toast('Changes discarded.',7000,'Undo',function(){var x=items.get(id);if(x){edPut(x,mine);tagCache.delete(id);Store.put(x);renderAll()}})}
+}
+/* leaving a new reminder or payment without pressing Add no longer throws away what was typed */
+function edKeep(x){
+  if(Snap.id!==x.id||!edDirty())return false;
+  if(x.type==='reminder'){if(!(x.title||'').trim()&&!(x.person||'').trim()&&!(x.notes||'').trim())return false;if(!(x.title||'').trim()&&!(x.person||'').trim())x.title=x.notes.trim().split('\n')[0].slice(0,80)}
+  else if(x.type==='payment'){if(!String(x.name||'').trim()&&!(Number(x.amount)>0)&&!(x.notes||'').trim())return false;if(!String(x.name||'').trim())x.name='Payment without a name'}
+  else return false;
+  draftIds.delete(x.id);Store.put(x);
+  toast('Kept your new '+EDN[x.type]+'.',7000,'Undo',function(){Store.remove(x.id);renderAll()});return true;
+}
+
 /* ============ drafts and navigation ============ */
-function discardDrafts(except){Array.from(draftIds).forEach(function(id){if(id!==except){items.delete(id);draftIds.delete(id)}});if(S.sel&&!items.has(S.sel))S.sel=null}
+function discardDrafts(except,drop){Array.from(draftIds).forEach(function(id){if(id!==except){if(!drop&&edKeep(items.get(id)||{}))return;items.delete(id);draftIds.delete(id)}});if(S.sel&&!items.has(S.sel))S.sel=null}
 function navTo(kind,value){
   discardDrafts();stopNoteSpeech();closeDrawer();
-  S.nav={kind:kind,value:value};S.sel=null;S.q='';S.remPerson='';S.pane=(kind==='space'&&(value==='ask'||value==='home'))?'detail':'list';closeSheet();
+  S.nav={kind:kind,value:value};S.sel=null;S.shut=false;S.q='';S.remPerson='';S.pane=(kind==='space'&&(value==='ask'||value==='home'))?'detail':'list';closeSheet();
   if(isDesktop()&&isNotesNav()){var v=visibleNotes();if(v.length)S.sel=v[0].id}
   renderAll();
 }
 function selectItem(id){
   if(!items.has(id))return;
-  discardDrafts(id);S.sel=id;S.pane='detail';stopNoteSpeech();closeDrawer();
+  discardDrafts(id);S.sel=id;S.shut=false;S.pane='detail';stopNoteSpeech();closeDrawer();
   if(isPayNav()&&!isDesktop()){}
   renderChrome();renderItems();renderDetail();
 }
@@ -1853,6 +1932,7 @@ function noteMenu(){
   var h='<h3>'+esc(noteTitle(n))+'</h3>';
   if(n.trashed)h+='<button class="opt" data-act="restore">'+ic('archive')+'Restore</button><button class="opt danger" data-act="purge">'+ic('trash')+'Delete forever</button>';
   else{
+    h+='<button class="opt" data-act="noteShare" data-arg="'+esc(n.id)+'">'+ic('share')+'Share (WhatsApp, mail…)</button>';
     h+='<button class="opt" data-act="moveTo" data-arg="'+(n.space==='ideas'?'notes':'ideas')+'">'+ic(n.space==='ideas'?'note':'idea')+'Move to '+(n.space==='ideas'?'Notes':'Ideas')+'</button>';
     h+='<button class="opt" data-act="archive">'+ic('archive')+(n.archived?'Move out of Archive':'Archive')+'</button>';
     h+='<button class="opt" data-act="sumNote">'+ic('spark')+'Summarize with AI</button>';
@@ -2264,8 +2344,8 @@ function homeDefault(){
   if(!ns.length)return h+'<div class="empty" style="padding:24px 4px"><b>'+(f==='all'?'No notes yet':f==='pinned'?'Nothing pinned yet':'Nothing here yet')+'</b>'+(f==='all'?'Press New note to type one, or tap the microphone in Notes to speak it.':f==='pinned'?'Pin a note from its menu and it will stay at the top.':'Notes you add to '+f+' appear here.')+'</div>';
   return h+'<div class="hcards'+(Prefs.hview==='list'?' list':'')+'">'+ns.map(function(n){
     var tc=taskCounts(n.body),sn=noteSnippet(n);
-    return '<button class="hcard" data-act="openNote" data-arg="'+esc(n.id)+'"><span class="hci">'+ic(n.space==='ideas'?'idea':'note')+'</span>'+(n.pinned?'<svg class="ic pin" viewBox="0 0 24 24" aria-label="Pinned">'+ICONS.pin+'</svg>':'')+
-      '<span class="hct"><b dir="auto">'+esc(noteTitle(n))+'</b><small>Edited '+esc(agoLabel(n.updated))+(tc.total?' · '+tc.done+'/'+tc.total+' done':'')+'</small>'+(sn?'<span class="sn" dir="auto">'+esc(sn)+'</span>':'')+'</span></button>';
+    return '<div class="hcx"><button class="hcard" data-act="openNote" data-arg="'+esc(n.id)+'"><span class="hci">'+ic(n.space==='ideas'?'idea':'note')+'</span>'+(n.pinned?'<svg class="ic pin" viewBox="0 0 24 24" aria-label="Pinned">'+ICONS.pin+'</svg>':'')+
+      '<span class="hct"><b dir="auto">'+esc(noteTitle(n))+'</b><small>Edited '+esc(agoLabel(n.updated))+(tc.total?' · '+tc.done+'/'+tc.total+' done':'')+'</small>'+(sn?'<span class="sn" dir="auto">'+esc(sn)+'</span>':'')+'</span></button>'+shareBtn(n)+'</div>';
   }).join('')+'</div>';
 }
 function around(text,q){var i=text.toLowerCase().indexOf(q.toLowerCase());if(i<0)return text.slice(0,120);var st=Math.max(0,i-36);return (st>0?'… ':'')+text.slice(st,st+130)}
@@ -3082,7 +3162,30 @@ function sharePassage(kind){
   if(kind==='title')return m.title;
   return m.title+'\n\n“'+who+sp.t.replace(/\s+/g,' ').trim()+'”';
 }
+var ShareNote=null;
+function shareBtn(n){return '<button class="ibtn rshare" data-act="noteShare" data-arg="'+esc(n.id)+'" aria-label="Share: '+esc(noteTitle(n))+'" title="Share">'+ic('share')+'</button>'}
+function noteShareText(n){
+  var out=(n.body||'').split('\n').filter(function(l){return !/^\s*(#[^\s#]+\s*)+$/.test(l)}).map(function(l){
+    return l.replace(/^(\s*)(?:[-*+]|\d+\.)\s+\[ \]\s+/,'$1☐ ').replace(/^(\s*)(?:[-*+]|\d+\.)\s+\[[xX]\]\s+/,'$1☑ ').replace(/^(\s*)[-*+]\s+/,'$1• ')
+      .replace(/^#{1,6}\s+(.+)$/,'*$1*').replace(/\*\*([^*]+)\*\*/g,'*$1*').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,'$1 $2').replace(/(^|\s)#([^\s#]+)/g,'$1$2')});
+  var b=out.join('\n').replace(/\n{3,}/g,'\n\n').trim(),t=(n.title||'').trim();
+  return (t?'*'+t+'*'+(b?'\n\n':''):'')+b;
+}
+function noteShareSheet(id){
+  var n=items.get(id);if(!n||n.type!=='note')return;
+  if(S.sel===id&&$('#body')){n.title=$('#title').value;n.body=$('#body').value}
+  var tx=noteShareText(n);if(!tx){toast('This note is empty. Write something first.');return}
+  ShareNote={title:noteTitle(n)};
+  openSheet('<h3>Share this note</h3><p class="p">Edit the message if you like. You choose the person, and press send, in the app that opens.</p>'+
+    '<div class="fld" style="margin:6px 10px"><span>Message</span><textarea id="shtext" rows="7" dir="auto"></textarea></div>'+
+    '<div class="shgrid"><button class="btn wa" data-act="shWA">'+ic('share')+'WhatsApp</button>'+
+    '<button class="btn" data-act="shMail">Email app</button><button class="btn" data-act="shCopy">Copy</button>'+
+    (navigator.share?'<button class="btn" data-act="shNative" style="grid-column:1 / -1">Other apps…</button>':'')+
+    '</div><div id="shmsg" class="p" role="status"></div><button class="opt" data-act="sheetclose">Close</button>');
+  $('#shtext').value=tx;
+}
 function shareSheet(){
+  ShareNote=null;
   var m=items.get(Player.id);if(!m)return;
   openSheet('<h3>Share</h3><p class="p">Pick what to send, edit it if you like, then choose where. You finish sending in the app that opens.</p>'+
     '<div class="fld" style="margin:6px 10px"><span>What to share</span><select id="shwhat"><option value="para">The passage I’m on</option>'+(m.hold?'<option value="hold">The passage I held</option>':'')+'<option value="title">Just the title</option></select></div>'+
@@ -3099,12 +3202,21 @@ function openExternal(url){
   try{var a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.style.display='none';document.body.appendChild(a);a.click();document.body.removeChild(a);return true}catch(e){return false}
 }
 function shareGo(kind){
-  var t=$('#shtext');if(!t)return;var text=t.value.trim(),m=items.get(Player.id),title=m?'Listening: '+m.title:'Shared from Halim’s Assistant',msg=$('#shmsg');
+  var t=$('#shtext');if(!t)return;var text=t.value.trim(),m=items.get(Player.id),title=ShareNote?ShareNote.title:m?'Listening: '+m.title:'Shared from Halim’s Assistant',msg=$('#shmsg');
   if(!text){if(msg)msg.textContent='Add a message first.';return}
   var short=text.length>1500?text.slice(0,1500)+'…':text;
   function note(x){if(msg)msg.textContent=x}
   if(kind==='copy'){try{navigator.clipboard.writeText(text).then(function(){note('Copied.')},function(){note('Couldn’t copy. Select the message and copy it.')})}catch(e){note('Couldn’t copy. Select the message and copy it.')}return}
   if(kind==='native'){try{navigator.share({title:title,text:text}).then(function(){closeSheet()},function(){})}catch(e){note('Sharing isn’t available here.')}return}
+  if(ShareNote&&kind!=='outlook'&&text.length>1500){
+    /* a link cannot carry a long note, so the whole text goes through the clipboard */
+    var lead='*'+ShareNote.title+'*',go=function(ok){
+      if(!ok){note('Couldn’t copy this long note. Select the message, copy it, then paste it in the chat.');return}
+      if(!openExternal(kind==='wa'?'https://wa.me/?text='+encodeURIComponent(lead):'mailto:?subject='+encodeURIComponent(title)))return;
+      note('Long note: the whole text is copied. Choose the person, then paste it.')};
+    try{navigator.clipboard.writeText(text).then(function(){go(true)},function(){go(false)})}catch(e){go(false)}
+    return;
+  }
   var url=kind==='wa'?'https://wa.me/?text='+encodeURIComponent(short):
           kind==='outlook'?'https://outlook.office.com/mail/deeplink/compose?subject='+encodeURIComponent(title)+'&body='+encodeURIComponent(short):
           'mailto:?subject='+encodeURIComponent(title)+'&body='+encodeURIComponent(short);
@@ -3501,10 +3613,11 @@ function newReminder(seed){
   S.sel=r.id;S.pane='detail';renderAll();
 }
 function renderRemForm(r){
+  edSnap(r);
   var draft=draftIds.has(r.id);Ed.id=r.id;Ed.stamp=r.updated;
   var people=Array.from(new Set(remAll().map(function(x){return (x.person||'').trim()}).filter(Boolean))).sort();
   detEl.innerHTML=
-    '<div class="bar"><button class="ibtn back" data-act="back" aria-label="Back to list">'+ic('back')+'</button><div class="ttl">'+(draft?'New reminder':'Reminder')+'</div><span class="sp"></span>'+(draft?'':speakBtn('itemSpeak',r.id)+'<button class="ibtn" data-act="remDelete" aria-label="Delete reminder">'+ic('trash')+'</button>')+'</div>'+
+    '<div class="bar"><button class="ibtn back" data-act="back" aria-label="Back to list">'+ic('back')+'</button><div class="ttl">'+(draft?'New reminder':'Reminder')+'</div><span class="sp"></span>'+(draft?'':speakBtn('itemSpeak',r.id)+'<button class="ibtn" data-act="remDelete" aria-label="Delete reminder">'+ic('trash')+'</button>')+'</div>'+edRow()+
     '<div class="scroll"><div class="doc form">'+
     '<label class="fld"><span>What is it about? (subject)</span><span class="inrow"><input data-r="title" dir="auto" placeholder="For example: Call about the contract" autocomplete="off">'+micBtn('r:title')+'</span></label>'+
     '<label class="fld"><span>Person (optional)</span><span class="inrow"><input data-r="person" dir="auto" list="rpeople" placeholder="Who is it for or about?" autocomplete="off">'+micBtn('r:person')+'</span><datalist id="rpeople">'+people.map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist></label>'+
@@ -3537,7 +3650,7 @@ function remField(e){
   else if(k==='rep')r.rep=el.value;
   else if(k==='date'){if(!pd(el.value))return;r.date=el.value;r.repDay=0;delete ALERTED[r.id]}
   else if(k==='time'){if(!/^\d{1,2}:\d{2}$/.test(el.value))return;r.time=el.value;delete ALERTED[r.id]}
-  Store.put(r);Ed.stamp=r.updated;remStatusUpdate(r);schedRefresh();
+  Store.put(r);Ed.stamp=r.updated;remStatusUpdate(r);edMark();schedRefresh();
 }
 function remPreset(kind){
   var r=items.get(Ed.id);if(!r)return;var n=new Date(),d;
@@ -3547,7 +3660,7 @@ function remPreset(kind){
   else d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+7,9,0);
   remSetDue(r,d);Store.put(r);Ed.stamp=r.updated;
   var fd=detEl.querySelector('[data-r="date"]'),ft=detEl.querySelector('[data-r="time"]');if(fd)fd.value=r.date;if(ft)ft.value=r.time;
-  remStatusUpdate(r);schedRefresh();
+  remStatusUpdate(r);edMark();schedRefresh();
 }
 function remSave(){
   var r=items.get(S.sel);if(!r)return;
@@ -3557,7 +3670,7 @@ function remSave(){
 }
 function remDone(arg,offerUndo){
   var id=arg,r=items.get(id);if(!r)return;
-  if(!r.done&&r.rep){var nx=remNextOcc(r,Math.max(Date.now(),remDue(r)));if(nx){var od=r.date,ot=r.time;if(!r.repDay&&(r.rep==='monthly'||r.rep==='yearly'))r.repDay=new Date(pd(r.date)).getUTCDate();remSetDue(r,nx);Store.put(r);toast('Done. Next: '+remWhen(r)+'.',6000,'Undo',function(){var x=items.get(id);if(x){x.date=od;x.time=ot;Store.put(x);refresh(false)}});if(Ed.id===id&&isRemNav())renderDetail();raDrop(id,true);refresh(false);if(isHomeNav())homeKeep();return}}
+  if(!r.done&&r.rep){var nx=remNextOcc(r,Math.max(Date.now(),remDue(r)));if(nx){var od=r.date,ot=r.time;if(!r.repDay&&(r.rep==='monthly'||r.rep==='yearly'))r.repDay=new Date(pd(r.date)).getUTCDate();remSetDue(r,nx);Store.put(r);edRebase(id,['date','time','repDay']);toast('Done. Next: '+remWhen(r)+'.',6000,'Undo',function(){var x=items.get(id);if(x){x.date=od;x.time=ot;Store.put(x);edRebase(id,['date','time','repDay']);refresh(false)}});if(Ed.id===id&&isRemNav())renderDetail();raDrop(id,true);refresh(false);if(isHomeNav())homeKeep();return}}
   r.done=!r.done;r.doneAt=r.done?Date.now():0;if(!r.done)delete ALERTED[r.id];
   if(r.done&&offerUndo)toast('Done: '+(r.title||r.person||'Reminder'),5000,'Undo',function(){remDone(id,false)});
   Store.put(r);if(Ed.id===id){Ed.stamp=r.updated;remStatusUpdate(r)}
@@ -3566,7 +3679,7 @@ function remDone(arg,offerUndo){
 function remSnooze(id,kind){
   var r=items.get(id);if(!r)return;var n=new Date(),d;
   if(kind==='10m')d=new Date(n.getTime()+600000);else if(kind==='1h')d=new Date(n.getTime()+3600000);else d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1,9,0);
-  r.done=false;r.doneAt=0;remSetDue(r,d);Store.put(r);
+  r.done=false;r.doneAt=0;remSetDue(r,d);Store.put(r);edRebase(id,['date','time','repDay']);
   toast('Snoozed until '+remWhen(r)+'.',4000);
   if(Ed.id===id){Ed.stamp=r.updated;var fd=detEl.querySelector('[data-r="date"]'),ft=detEl.querySelector('[data-r="time"]');if(fd)fd.value=r.date;if(ft)ft.value=r.time;remStatusUpdate(r)}
   refresh(false);if(isHomeNav()&&!detEl.contains(document.activeElement))renderHome();
@@ -3784,7 +3897,7 @@ document.addEventListener('click',function(e){
     case 'remSnooze':{var rs=arg.split('|');remSnooze(rs[0],rs[1]);break}
     case 'remPreset':remPreset(arg);break;
     case 'remSave':remSave();break;
-    case 'remDiscard':discardDrafts();S.sel=null;S.pane='list';renderAll();break;
+    case 'remDiscard':discardDrafts(null,true);S.sel=null;S.pane='list';renderAll();break;
     case 'remDelete':confirmSheet('Delete this reminder?','It is removed for good. This can’t be undone.','remDeleteDo','','Delete reminder');break;
     case 'remDeleteDo':{var rid2=S.sel;closeSheet();if(rid2){Store.remove(rid2);S.sel=null;S.pane='list';toast('Reminder deleted.');renderAll()}break}
     case 'remQuick':{var rq=$('#rqa');if(rq)remQuick(rq.value);break}
@@ -3829,6 +3942,9 @@ document.addEventListener('click',function(e){
     case 'more':case 'drawer':openDrawer();break;
     case 'settings':closeDrawer();settingsSheet();break;
     case 'sheetclose':closeSheet();break;
+    case 'edSave':edSave();break;
+    case 'edCancel':edCancel();break;
+    case 'edCancelDo':edCancelDo();break;
     case 'paytab':S.payTab=arg;renderList(true);break;
     case 'cur':S.cur=arg;renderItems();if(!S.sel)renderDetail();break;
     case 'paid':togglePaid(arg,t.dataset.undo==='1');break;
@@ -3847,6 +3963,7 @@ document.addEventListener('click',function(e){
     case 'restore':{var n5=items.get(S.sel);if(n5){n5.trashed=false;commitNote(n5);closeSheet();toast('Restored.');afterGone()}break}
     case 'purge':confirmSheet('Delete forever?','This note will be removed for good. This can’t be undone.','purgeDo','','Delete forever');break;
     case 'purgeDo':{var id=S.sel;closeSheet();if(id){Store.remove(id);S.sel=null;toast('Deleted.');afterGone()}break}
+    case 'noteShare':closeDrawer();noteShareSheet(arg);break;
     case 'copy':{var n6=items.get(S.sel);closeSheet();if(n6){var txt=(n6.title?n6.title+'\n\n':'')+(n6.body||'');try{navigator.clipboard.writeText(txt).then(function(){toast('Copied.')},function(){toast('Couldn’t copy. Select the text and copy it instead.')})}catch(er){toast('Couldn’t copy. Select the text and copy it instead.')}}break}
     case 'listen':{var n7=items.get(S.sel);if(n7)toggleSpeak((n7.title?n7.title+'. ':'')+stripMd(n7.body));break}
     case 'paySpeak':toggleSpeak(summaryText(curNow()));break;
@@ -3859,7 +3976,7 @@ document.addEventListener('click',function(e){
       if(pd(p.start)==null){toast('Pick a first due date.');break}
       if(!(Number(p.amount)>0)){toast('Enter an amount greater than zero.');var af=detEl.querySelector('[data-f="amount"]');if(af)af.focus();break}
       draftIds.delete(p.id);Store.put(p);toast('Payment added.');reply('Payment added.');S.pane='list';renderAll();break}
-    case 'payDiscard':discardDrafts();S.sel=null;S.pane='list';renderAll();break;
+    case 'payDiscard':discardDrafts(null,true);S.sel=null;S.pane='list';renderAll();break;
     case 'qaGo':{var qa=$('#qa');if(qa)quickAdd(qa.value);break}
     case 'moveLocal':Store.moveLocal();break;
     case 'dismissLocal':Store.dismissLocal();break;
@@ -3925,6 +4042,7 @@ document.addEventListener('pointermove',function(e){
 document.addEventListener('focusin',function(e){if(e.target.id==='body')e.target.dataset.touched='1'});
 document.addEventListener('keydown',function(e){
   var t=e.target;
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[sSس]$/.test(e.key)){e.preventDefault();if(!sheetOpen()&&!VC.open&&$('.edrow'))edSave();return}
   if(e.key==='Escape'&&sheetOpen()){e.preventDefault();closeSheet();return}
   if(e.key===' '&&isReaderNav()&&S.sel&&Player.id===S.sel&&!VC.open&&!sheetOpen()&&!/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName)&&!t.isContentEditable&&!(t.getAttribute&&t.getAttribute('role')==='button')){e.preventDefault();playPause();return}
   if(e.key==='Escape'&&VC.open){e.preventDefault();vcEnd();return}
@@ -4219,9 +4337,10 @@ function taskDone(id,offer){
   renderSide();if(isTaskNav()){renderItems();if(S.sel===id)renderDetail()}else if(isHomeNav())renderHomeBody();
 }
 function renderTaskForm(t){
+  edSnap(t);
   Ed.id=t.id;Ed.stamp=t.updated;
   var lists=Array.from(new Set(taskAll().map(function(x){return (x.list||'').trim()}).filter(Boolean))).sort();
-  detEl.innerHTML='<div class="bar"><button class="ibtn back" data-act="back" aria-label="Back to list">'+ic('back')+'</button><div class="ttl">Task</div><span class="sp"></span>'+speakBtn('itemSpeak',t.id)+'<button class="ibtn" data-act="taskDelete" aria-label="Delete task">'+ic('trash')+'</button></div>'+
+  detEl.innerHTML='<div class="bar"><button class="ibtn back" data-act="back" aria-label="Back to list">'+ic('back')+'</button><div class="ttl">Task</div><span class="sp"></span>'+speakBtn('itemSpeak',t.id)+'<button class="ibtn" data-act="taskDelete" aria-label="Delete task">'+ic('trash')+'</button></div>'+edRow()+
     '<div class="scroll"><div class="doc form"><label class="fld"><span>What needs doing?</span><span class="inrow"><input data-t="title" dir="auto" autocomplete="off">'+micBtn('t:title')+'</span></label>'+
     '<div class="two"><label class="fld"><span>Due date (optional)</span>'+dateIn('data-t="due"')+'</label><label class="fld"><span>List (optional)</span><input data-t="list" dir="auto" list="tlists" autocomplete="off" placeholder="Work, home…"><datalist id="tlists">'+lists.map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist></label></div>'+
     '<label class="chk"><input type="checkbox" data-t="prio"> Important</label>'+
@@ -4229,7 +4348,7 @@ function renderTaskForm(t){
     '<div class="remact"><button class="btn primary" data-act="taskDone" data-arg="'+esc(t.id)+'">'+(t.done?'Reopen':'Mark as done')+'</button><button class="btn" data-act="taskRemind" data-arg="'+esc(t.id)+'">Remind me</button></div></div></div>';
   var f=function(k){return detEl.querySelector('[data-t="'+k+'"]')};f('title').value=t.title||'';f('due').value=t.due||'';f('list').value=t.list||'';f('notes').value=t.notes||'';f('prio').checked=!!t.prio;syncDates();
 }
-function taskField(e){var el=e.target,k=el.dataset.t,t=items.get(Ed.id);if(!t||t.type!=='task')return;if(k==='prio')t.prio=el.checked?1:0;else t[k]=el.value;Store.put(t);Ed.stamp=t.updated;schedRefresh()}
+function taskField(e){var el=e.target,k=el.dataset.t,t=items.get(Ed.id);if(!t||t.type!=='task')return;if(k==='prio')t.prio=el.checked?1:0;else t[k]=el.value;Store.put(t);Ed.stamp=t.updated;edMark();schedRefresh()}
 function taskCardHTML(){
   var up=taskOpen().sort(taskSort),h='<section class="remcard" aria-label="Tasks"><div class="hrowh" style="margin:0 0 6px"><h2 style="font-size:17px">Tasks</h2><span style="display:flex;align-items:center;gap:6px"><button class="hlink" data-act="nav" data-arg="space:tasks">See all</button></span></div>';
   h+='<div class="qa" style="padding:0 0 8px"><input id="tqa" dir="auto" placeholder="Add a task: send the report tomorrow" aria-label="Add a task" enterkeyhint="done">'+micBtn('task')+'<button class="ibtn" data-act="taskQuick" aria-label="Add">'+ic('plus')+'</button></div>';
@@ -4403,7 +4522,8 @@ function lsObj(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch
 function baseSave(){try{localStorage.setItem('desk.v2.base',JSON.stringify(BASE))}catch(e){}}
 function sameContent(a,b){function f(o){var c=Object.assign({},o);delete c.updated;delete c.alertedFor;return JSON.stringify(sortObj(c))}return f(a)===f(b)}
 /* returns true when something here changed */
-function mergeIn(r){
+function mergeIn(r){var ch=mergeIn0(r);if(ch&&r&&Snap.id===r.id&&items.get(r.id)===r)Snap.d=edPick(r);return ch}
+function mergeIn0(r){
   var l=items.get(r.id),b=BASE[r.id]||0;
   if(!l){items.set(r.id,r);tagCache.delete(r.id);return true}
   var lc=(l.updated||0)>b,rc=(r.updated||0)>b,tie=(l.updated||0)===(r.updated||0);
